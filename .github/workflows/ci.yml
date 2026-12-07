@@ -136,3 +136,20 @@ jobs:
 
       - name: Build images
         run: docker compose build
+
+      - name: Test SLAM toolkit package
+        # Unit tests for the app-shipped ROS package (tools/uberos_slam_tools).
+        # Runs inside the ROS image just built, without starting the stack.
+        run: |
+          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD/tools/uberos_slam_tools:/pkg:ro" uberos-ros:latest bash -lc '
+              source /opt/ros/$ROS_DISTRO/setup.bash
+              cd /pkg
+              for test in test/test_eval_slam.py test/test_eval_slam_edge.py \
+                          test/test_tum.py test/test_scan_logic.py \
+                          test/test_gt_logger.py test/test_bag_eval.py; do
+                echo "::group::$test"
+                python3 "$test"
+                echo "::endgroup::"
+              done
+            '

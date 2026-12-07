@@ -72,6 +72,9 @@ services:
       EXPERIMENT_MAX_RESULTS: ${EXPERIMENT_MAX_RESULTS:-20}
     volumes:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
+      # The SLAM toolkit ships with the app, so it is mounted from the repo
+      # (read-only) instead of living in the user's workspace.
+      - ./tools/uberos_slam_tools:/ros_ws/src/uberos_slam_tools:ro
       - ros-workspace:/ros_ws
       - ros-home:/root/.ros
       - ./services/experiment:/experiment:ro
