@@ -140,9 +140,12 @@ jobs:
       - name: Test SLAM toolkit package
         # Unit tests for the app-shipped ROS package (tools/uberos_slam_tools).
         # Runs inside the ROS image just built, without starting the stack.
+        # --entrypoint bash: the image entrypoint starts rosbridge and ignores
+        # the command, so it must be bypassed for a one-shot test run.
         run: |
-          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 \
-            -v "$PWD/tools/uberos_slam_tools:/pkg:ro" uberos-ros:latest bash -lc '
+          docker run --rm --entrypoint bash -e PYTHONDONTWRITEBYTECODE=1 \
+            -e PYTHONPATH=/pkg \
+            -v "$PWD/tools/uberos_slam_tools:/pkg:ro" uberos-ros:latest -lc '
               source /opt/ros/$ROS_DISTRO/setup.bash
               cd /pkg
               for test in test/test_eval_slam.py test/test_eval_slam_edge.py \
