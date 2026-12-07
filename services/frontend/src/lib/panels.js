@@ -74,6 +74,15 @@ export const PANEL_DEFS = {
     popout: true,
     singleton: true,
   },
+  'slam-lab': {
+    componentType: 'slam-lab',
+    title: 'SLAM Lab',
+    // services/experiment 의 실험 API UI (시작/중지/상태/metrics). 프록시가
+    // /experiment/ 로 라우팅하므로 같은 오리진 iframe 으로 동작한다.
+    url: '/experiment/',
+    popout: true,
+    singleton: true,
+  },
 };
 
 // --- Data-driven simulator panels (FR-A3) ------------------------------
@@ -167,6 +176,13 @@ export function buildTerminalPanel(el, container) {
 
 export function buildEditorPanel(el) {
   el.appendChild(makeIframe(PANEL_DEFS.editor.url));
+}
+
+// PANEL_DEFS 에 등록된 프록시 경로를 그대로 여는 범용 iframe 패널. 새 도구는
+// PANEL_DEFS 항목(+필요 시 프록시 location)만 추가하면 된다 (NFR-MAINT-1).
+export function buildIframePanel(el, container) {
+  const def = PANEL_DEFS[container?.componentType];
+  el.appendChild(makeIframe(def?.url ?? '/'));
 }
 
 // Returns a cleanup function that removes the onRosStatus listener and

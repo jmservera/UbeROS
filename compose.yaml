@@ -29,6 +29,9 @@ volumes:
   # Server-side system settings store for the control service (Theme C). Keeps
   # config.json across restarts (FR-C2); the schema reserves a user key (FR-C4).
   control-data:
+  # SLAM 실험 결과(bag/지도/TUM/metrics). ROS 컨테이너의 실험 API가 기록하고
+  # experiment 패널이 조회한다.
+  experiment-results:
 
 services:
   discovery-server:
@@ -59,10 +62,20 @@ services:
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
       ROS_DISCOVERY_SERVER: discovery-server:11811
       FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      # SLAM 실험 API (services/experiment/server.py). 결과는 experiment-results
+      # 볼륨에 남고, 실험 자체는 별도 도메인(77)으로 격리된다.
+      EXPERIMENT_RESULTS_DIR: /results
+      EXPERIMENT_PORT: "9100"
+      EXPERIMENT_ROS_DOMAIN_ID: ${EXPERIMENT_ROS_DOMAIN_ID:-77}
+      # 자원/타임아웃 가드: 실행 상한 = duration + grace, 보존 결과 개수.
+      EXPERIMENT_TIMEOUT_GRACE: ${EXPERIMENT_TIMEOUT_GRACE:-180}
+      EXPERIMENT_MAX_RESULTS: ${EXPERIMENT_MAX_RESULTS:-20}
     volumes:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
       - ros-workspace:/ros_ws
       - ros-home:/root/.ros
+      - ./services/experiment:/experiment:ro
+      - experiment-results:/results
     networks:
       - ros_net
       - web_net
