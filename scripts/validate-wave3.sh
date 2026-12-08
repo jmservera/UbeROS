@@ -495,9 +495,13 @@ printf '\n== bundle self-containment guard (FR-C1) ==\n'
 # A release bundle ships no source tree, so a bind mount pointing at a path that
 # is not in the bundle would be created by Docker as an empty directory and the
 # service would start misconfigured. `docker compose config` cannot catch this.
-grep -q '^      - \./services/' compose.release.yaml \
-  && fail "compose.release.yaml still mounts a path from the source tree"
-pass "no source-tree bind mounts in compose.release.yaml"
+# services/experiment is part of the bundle manifest (FR-C1), so only OTHER
+# ./services/ mounts are source-tree-only.
+unbundled_services="$(grep -E '^      - \./services/' compose.release.yaml \
+  | grep -vE '^      - \./services/experiment(:|/)' || true)"
+[ -z "${unbundled_services}" ] \
+  || fail "compose.release.yaml still mounts a source-tree path: ${unbundled_services}"
+pass "no unbundled source-tree bind mounts in compose.release.yaml"
 
 sed 's|^\(      - \)\./simulation:.*|\1./services/proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro|' \
   compose.release.yaml > "$tmp"

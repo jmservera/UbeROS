@@ -42,6 +42,13 @@ RUN apt-get update \
 # over unicast (RISK-4). Openbox config undecorates/maximizes the turtle window
 # so noVNC shows the canvas instead of a stray window on a black desktop.
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
+COPY config/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_fastdds2.xml
+# Fast DDS 3.x(Kilted+)와 2.x(Jazzy)는 discoveryServersList 문법이 다르다.
+RUN if [ "${ROS_DISTRO}" = "jazzy" ]; then \
+        cp /etc/ros/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_active.xml; \
+    else \
+        cp /etc/ros/dds_discovery.xml /etc/ros/dds_discovery_active.xml; \
+    fi
 COPY openbox-rc.xml /etc/openbox-rc.xml
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
@@ -49,7 +56,7 @@ RUN chmod +x /entrypoint.sh
 ENV DISPLAY=:99
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery_active.xml
 
 # noVNC (6080) and VNC (5900) are reachable only through the proxy; never
 # host-published (INV-04, WP-13 security baseline).

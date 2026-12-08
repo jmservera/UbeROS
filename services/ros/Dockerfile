@@ -21,11 +21,11 @@ LABEL org.opencontainers.image.version="${UBEROS_VERSION}" \
 # Install colcon toolchain, rosbridge, rosapi, and utilities.
 # procps provides pgrep; curl/wget used by tooling and health probing.
 #
-# The ros_gz bridge is NOT installed here (Theme E, FR-E6): it runs co-located
-# with `gz sim` in the gazebo container so the gz-transport hop stays
-# intra-container and only its DDS side crosses the network. This image would
-# only need `ros-gz` if a ROS-side node consumed ros_gz_interfaces, which none
-# currently do.
+# SLAM/Nav2 lab toolchain (workspace experiments): Nav2, SLAM Toolbox,
+# TurtleBot3 (+Gazebo launch), xacro, ros_gz bridge/sim, teleop and Foxglove.
+# Note: the stack's own gz sim still runs co-located with the bridge in the
+# gazebo container (Theme E, FR-E6); the ros_gz packages here exist so a
+# TurtleBot3 SLAM launch can spawn its own simulator inside this container.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         python3-colcon-common-extensions \
@@ -34,6 +34,15 @@ RUN apt-get update \
         ros-${ROS_DISTRO}-rosbridge-suite \
         ros-${ROS_DISTRO}-rosapi \
         ros-${ROS_DISTRO}-turtlesim \
+        ros-${ROS_DISTRO}-nav2-bringup \
+        ros-${ROS_DISTRO}-slam-toolbox \
+        ros-${ROS_DISTRO}-turtlebot3 \
+        ros-${ROS_DISTRO}-turtlebot3-gazebo \
+        ros-${ROS_DISTRO}-xacro \
+        ros-${ROS_DISTRO}-ros-gz-bridge \
+        ros-${ROS_DISTRO}-ros-gz-sim \
+        ros-${ROS_DISTRO}-teleop-twist-keyboard \
+        ros-${ROS_DISTRO}-foxglove-bridge \
         procps \
         tmux \
         curl \
@@ -61,6 +70,14 @@ RUN mkdir -p /ros_ws/src
 WORKDIR /ros_ws
 
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
+COPY config/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_fastdds2.xml
+# Fast DDS 3.x(Kilted+)와 2.x(Jazzy)는 discoveryServersList 문법이 다르다.
+# 빌드 시점의 ROS_DISTRO 에 맞는 프로필을 active 파일로 선택한다.
+RUN if [ "${ROS_DISTRO}" = "jazzy" ]; then \
+        cp /etc/ros/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_active.xml; \
+    else \
+        cp /etc/ros/dds_discovery.xml /etc/ros/dds_discovery_active.xml; \
+    fi
 COPY entrypoint.sh /entrypoint.sh
 COPY tmux.conf /root/.tmux.conf
 COPY uberos-term.sh /usr/local/bin/uberos-term
@@ -68,7 +85,7 @@ RUN chmod +x /entrypoint.sh /usr/local/bin/uberos-term
 
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery_active.xml
 
 # rosbridge WebSocket and ttyd. Exposed for inter-container use only; the proxy
 # is the sole ingress and these ports must never be host-published.

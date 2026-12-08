@@ -74,7 +74,14 @@ RUN . /etc/os-release \
 # over unicast (FR-E3/FR-E4, RISK-4). Same profile the ros/turtlesim services
 # carry; ROS_DISCOVERY_SERVER + ROS_DOMAIN_ID are supplied by compose.
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+COPY config/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_fastdds2.xml
+# Fast DDS 3.x(Kilted+)와 2.x(Jazzy)는 discoveryServersList 문법이 다르다.
+RUN if [ "${ROS_DISTRO}" = "jazzy" ]; then \
+        cp /etc/ros/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_active.xml; \
+    else \
+        cp /etc/ros/dds_discovery.xml /etc/ros/dds_discovery_active.xml; \
+    fi
+ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery_active.xml
 
 # Default bridge topic map (/clock). Additive: more topics append here (FR-E2).
 COPY config/ros_gz_bridge.yaml /etc/uberos/ros_gz_bridge.yaml

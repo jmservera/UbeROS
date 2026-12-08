@@ -113,6 +113,11 @@ body,
   background: var(--uberos-err);
 }
 
+.ros-count {
+  color: var(--uberos-muted);
+  font-size: 0.85em;
+}
+
 .log-line {
   font-family: "Cascadia Code", "Consolas", monospace;
   white-space: pre-wrap;

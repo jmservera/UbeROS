@@ -202,8 +202,35 @@ The embedded terminal runs `ttyd` + `tmux`, so clipboard behavior follows both b
 
 If a browser blocks clipboard access, use the keyboard shortcut again after granting clipboard permissions for the site.
 
-### Measuring install time
+### SLAM experiments (SLAM Lab panel)
 
+The `ros` service also hosts a small experiment API (`services/experiment/server.py`,
+port 9100, routed by the proxy at `/experiment/`). The **SLAM Lab** panel in the
+window manager starts/stops TB3 + Nav2 + SLAM Toolbox runs inside the ROS
+container, shows the resulting ATE/RPE metrics, lists past runs, and re-evaluates
+a saved run's bag offline. Runs are isolated on `ROS_DOMAIN_ID=77` (the stack
+itself stays on 42) and write bag/map/TUM/metrics to the `experiment-results`
+volume.
+
+```bash
+curl -s http://localhost:8080/experiment/api/status
+curl -s -X POST -H 'Content-Type: application/json' -d '{"duration":45}' \
+  http://localhost:8080/experiment/api/start
+curl -s -X POST http://localhost:8080/experiment/api/stop
+curl -s -X POST http://localhost:8080/experiment/api/runs/<run_id>/evaluate
+```
+
+The runner lives in the ROS workspace at `uberos_slam_tools/scripts/slam_experiment.sh`;
+offline re-evaluation of a recorded bag is `ros2 run uberos_slam_tools bag_eval`.
+
+Resource guards: only one experiment runs at a time (a second start is rejected
+with 409); a run is force-stopped after `duration + EXPERIMENT_TIMEOUT_GRACE`
+(default 180s, TERM then KILL); and results are kept within `EXPERIMENT_MAX_RESULTS`
+(default 20 runs), `EXPERIMENT_MAX_RESULT_GB` (default 10GB total) and
+`EXPERIMENT_MAX_RESULT_AGE_DAYS` (default 30 days) — oldest runs are removed
+first and the newest and running run are always kept. All knobs live in `.env`/compose.
+
+### Measuring install time
 UbeROS targets a first run under 5 minutes on a clean host (goal G-001). The
 `scripts/benchmark-install.sh` harness runs a fresh non-interactive install and
 reports the time to a browser-ready UI, split into acquisition (build or pull
@@ -280,6 +307,8 @@ reports for Apple-silicon support are especially appreciated.
 - PRD (init): [docs/prds/001-uberos-init.md](docs/prds/001-uberos-init.md)
 - Simulation & Visualization: [BRD](docs/brds/003-uberos-simulation-visualization-brd.md) · [PRD](docs/prds/003-uberos-simulation-visualization.md)
 - Decisions: [docs/decisions/](docs/decisions/)
+- Operations (WSL2, 다중 ROS2·도메인·자원·인증 규칙): [docs/operations/wsl2-multi-ros-operations.md](docs/operations/wsl2-multi-ros-operations.md)
+- Physical robot DDS (discovery server·unicast 구성): [docs/operations/physical-robot.md](docs/operations/physical-robot.md)
 
 > **Note:** The primary ROS distribution (Kilted) passed SPIKE-A image and
 > package verification. See [ADR-001](docs/decisions/ADR-001-ros-distro.md).

@@ -29,6 +29,9 @@ volumes:
   # Server-side system settings store for the control service (Theme C). Keeps
   # config.json across restarts (FR-C2); the schema reserves a user key (FR-C4).
   control-data:
+  # SLAM 실험 결과(bag/지도/TUM/metrics). ROS 컨테이너의 실험 API가 기록하고
+  # experiment 패널이 조회한다.
+  experiment-results:
 
 services:
   discovery-server:
@@ -57,12 +60,32 @@ services:
     environment:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # /etc/ros/dds_discovery*.xml instead.
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
+      # SLAM 실험 API (services/experiment/server.py). 결과는 experiment-results
+      # 볼륨에 남고, 실험 자체는 별도 도메인(77)으로 격리된다.
+      EXPERIMENT_RESULTS_DIR: /results
+      EXPERIMENT_PORT: "9100"
+      EXPERIMENT_ROS_DOMAIN_ID: ${EXPERIMENT_ROS_DOMAIN_ID:-77}
+      # 자원/타임아웃 가드: 실행 상한 = duration + grace, 보존 결과 개수/용량.
+      EXPERIMENT_TIMEOUT_GRACE: ${EXPERIMENT_TIMEOUT_GRACE:-180}
+      EXPERIMENT_MAX_RESULTS: ${EXPERIMENT_MAX_RESULTS:-20}
+      EXPERIMENT_MAX_RESULT_GB: ${EXPERIMENT_MAX_RESULT_GB:-10}
+      EXPERIMENT_MAX_RESULT_AGE_DAYS: ${EXPERIMENT_MAX_RESULT_AGE_DAYS:-30}
+      # 물리 로봇 연동 시 로봇이 접근 가능한 discovery server 주소(빈 값이면 기본).
+      UBEROS_DISCOVERY_SERVER_HOST: ${UBEROS_DISCOVERY_SERVER_HOST:-}
     volumes:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
+      # The SLAM toolkit ships with the app, so it is mounted from the repo
+      # (read-only) instead of living in the user's workspace.
+      - ./tools/uberos_slam_tools:/ros_ws/src/uberos_slam_tools:ro
       - ros-workspace:/ros_ws
       - ros-home:/root/.ros
+      - ./services/experiment:/experiment:ro
+      - experiment-results:/results
     networks:
       - ros_net
       - web_net
@@ -107,11 +130,14 @@ services:
     environment:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # the XML profile below.
       # The co-located ros_gz bridge (Theme E) joins the ROS graph over the
       # discovery server via unicast; this XML profile (bundled in the image)
       # points its DDS participant at discovery-server:11811 (FR-E3/FR-E4).
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
     volumes:
       - ./simulation:/simulation:ro
       - gazebo-home:/root/.gz
@@ -147,8 +173,11 @@ services:
       DISPLAY: ":99"
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # /etc/ros/dds_discovery*.xml instead.
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
     networks:
       - ros_net
       - web_net
