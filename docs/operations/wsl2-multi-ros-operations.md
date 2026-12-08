@@ -79,10 +79,19 @@
 
 ## 7. Docker 엔진 분리
 
-- Ubuntu 내부 dockerd: UbeROS 스택 (기본 context `default`).
-- Docker Desktop: remrob 등 다른 앱 (`desktop-linux` context).
+- Ubuntu 내부 dockerd: **UbeROS 스택 상시 실행** (기본 context `default`).
+- Docker Desktop: remrob code-server·freshrss·cincout 등 **필요할 때만** (`desktop-linux` context).
 - 두 엔진은 **이미지·볼륨·네트워크를 공유하지 않는다**.
 - WSL에서 `docker`는 기본적으로 Ubuntu 엔진을 가리키고, `docker.exe`는 Windows(Docker Desktop)를 가리킨다. 대상을 혼동하지 않는다.
+
+**유휴 시 Docker Desktop 종료 (자동 시작 해제됨)**
+```powershell
+docker desktop status    # 상태
+docker desktop stop      # 유휴 시 종료 (remrob/freshrss 등 컨테이너 중지)
+docker desktop start     # 필요할 때 시작 (restart: unless-stopped 컨테이너 복구)
+```
+Docker Desktop의 "Start Docker Desktop when you sign in" 옵션은 꺼져 있어, 재부팅 후에는 필요할 때만 `docker desktop start`로 띄운다.
+두 엔진의 WSL2 VM이 동시에 뜨면 호스트 16GB에서 메모리가 중복 사용되므로, UbeROS만 쓸 때는 Desktop을 꺼 두는 것이 원칙이다.
 
 ## 8. 버전 정책
 
