@@ -5,6 +5,8 @@
 
   const API = '/experiment/api';
   const POLL_MS = 2000;
+  // Foxglove WebSocket bridge (실험 중에만 :8765). 단일 인그레스 경유 경로.
+  const foxgloveUrl = `ws://${window.location.host}/foxglove`;
 
   const METRIC_LABELS = {
     matched_poses: '매칭 포즈',
@@ -116,6 +118,9 @@
     <span class="slam-status" class:running={running} class:done={status.state === 'finished'}>
       {status.state}
     </span>
+    <a class="foxglove-link" href="https://studio.foxglove.dev" target="_blank" rel="noreferrer">
+      Foxglove 열기 ↗
+    </a>
   </header>
 
   <p class="slam-meta">
@@ -127,6 +132,10 @@
     {:else}
       실행 기록 없음
     {/if}
+  </p>
+  <p class="slam-hint">
+    실험 중 3D 보기: Foxglove Studio에서 <code>{foxgloveUrl}</code> 로 연결
+    (Map · LaserScan · TF · RobotModel 패널 추가)
   </p>
 
   <div class="slam-controls">
@@ -205,6 +214,20 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
+  }
+  .foxglove-link {
+    margin-left: auto;
+    color: var(--uberos-accent);
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  .foxglove-link:hover {
+    text-decoration: underline;
+  }
+  .slam-hint {
+    margin: 0.2rem 0 0.6rem;
+    color: var(--uberos-muted);
+    font-size: 0.8rem;
   }
   h2 {
     margin: 0;

@@ -112,6 +112,11 @@ ros2 run uberos_slam_tools wander > "$OUT/wander.log" 2>&1 &
 WANDER_PID=$!
 PIDS+=("$WANDER_PID")
 
+# Foxglove 시각화: /foxglove (proxy) → :8765. 실험 도메인(77)의 /map·/scan·TF 를
+# 브라우저의 Foxglove Studio 에서 3D 로 볼 수 있다.
+ros2 run foxglove_bridge foxglove_bridge > "$OUT/foxglove.log" 2>&1 &
+PIDS+=("$!")
+
 # bag 은 백그라운드로 두고 duration 만큼 대기한다. bash 는 foreground 자식이
 # 끝나야 트랩을 처리하므로, timeout 으로 감싸면 중지(SIGINT) 요청이 bag 종료
 # 시점까지 지연된다. sleep 을 wait 하면 시그널 수신 즉시 트랩이 실행된다.
