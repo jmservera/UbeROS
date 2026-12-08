@@ -215,6 +215,24 @@ class PruneResultsTest(unittest.TestCase):
         server.prune_results(self.dir, 10, max_bytes=0)
         self.assertEqual(len(os.listdir(self.dir)), 3)
 
+    def test_age_policy(self):
+        names = [f'2026010{i}-000000' for i in range(3)]
+        for name in names:
+            self._make_run(name, 10)
+        old = time.time() - 10 * 86400
+        for name in names[:2]:
+            os.utime(os.path.join(self.dir, name), (old, old))
+        removed = server.prune_results(self.dir, 10, max_age_seconds=7 * 86400)
+        self.assertEqual(sorted(os.listdir(self.dir)), [names[2]])
+        self.assertEqual(len(removed), 2)
+
+    def test_age_policy_keeps_newest(self):
+        self._make_run('20260101-000000', 10)
+        old = time.time() - 100 * 86400
+        os.utime(os.path.join(self.dir, '20260101-000000'), (old, old))
+        server.prune_results(self.dir, 10, max_age_seconds=86400)
+        self.assertEqual(os.listdir(self.dir), ['20260101-000000'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

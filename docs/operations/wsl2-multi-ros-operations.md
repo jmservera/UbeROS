@@ -66,8 +66,9 @@
 ## 6. 결과·데이터 보존
 
 - 실험 결과는 `experiment-results` 볼륨(`/results`)에 저장된다. 보존 개수는
-  `EXPERIMENT_MAX_RESULTS`(기본 20), 총 용량은 `EXPERIMENT_MAX_RESULT_GB`(기본 10GB)로
-  제한되며 오래된 실행부터 자동 삭제된다(가장 최근 실행과 실행 중 디렉터리는 항상 보존).
+  `EXPERIMENT_MAX_RESULTS`(기본 20), 총 용량은 `EXPERIMENT_MAX_RESULT_GB`(기본 10GB),
+  나이는 `EXPERIMENT_MAX_RESULT_AGE_DAYS`(기본 30일)로 제한되며 오래된 실행부터 자동
+  삭제된다(가장 최근 실행과 실행 중 디렉터리는 항상 보존).
 - 실행 상한은 `duration + EXPERIMENT_TIMEOUT_GRACE`(기본 180초)이며 초과 시
   TERM→KILL로 회수된다.
 - bag은 수백 MB까지 커질 수 있다. 분석이 끝나면 `bag_eval`로 재평가한 뒤 볼륨을 정리한다:

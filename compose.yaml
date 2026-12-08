@@ -74,6 +74,7 @@ services:
       EXPERIMENT_TIMEOUT_GRACE: ${EXPERIMENT_TIMEOUT_GRACE:-180}
       EXPERIMENT_MAX_RESULTS: ${EXPERIMENT_MAX_RESULTS:-20}
       EXPERIMENT_MAX_RESULT_GB: ${EXPERIMENT_MAX_RESULT_GB:-10}
+      EXPERIMENT_MAX_RESULT_AGE_DAYS: ${EXPERIMENT_MAX_RESULT_AGE_DAYS:-30}
     volumes:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
       # The SLAM toolkit ships with the app, so it is mounted from the repo

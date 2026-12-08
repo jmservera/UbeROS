@@ -44,6 +44,9 @@ MAX_RESULTS = max(1, int(os.environ.get('EXPERIMENT_MAX_RESULTS', '20')))
 # 결과 보존 용량(GB): 개수 정리 후에도 이 용량을 넘으면 오래된 실행부터 삭제한다.
 # 0 이하면 용량 정책을 끈다. 가장 최근 실행과 실행 중인 디렉터리는 항상 보존한다.
 MAX_RESULT_BYTES = max(0, int(float(os.environ.get('EXPERIMENT_MAX_RESULT_GB', '10')) * 1_000_000_000))
+# 결과 보존 나이(일): 마지막 수정 후 이 기간이 지난 실행은 삭제한다 (0 이하면 비활성).
+MAX_RESULT_AGE_SECONDS = max(
+    0, int(float(os.environ.get('EXPERIMENT_MAX_RESULT_AGE_DAYS', '30')) * 86400))
 
 
 def read_metrics(run_dir):
@@ -75,12 +78,12 @@ def dir_size(path):
     return total
 
 
-def prune_results(results_dir, keep, max_bytes=0, active_run_id=None):
-    """최신 keep 개 + 총 max_bytes 이하만 남기고 오래된 실행 디렉터리를 삭제한다.
+def prune_results(results_dir, keep, max_bytes=0, max_age_seconds=0, active_run_id=None):
+    """최신 keep 개 + 총 max_bytes 이하 + max_age_seconds 이내만 남기고 정리한다.
 
     active_run_id 는 실행 중인 디렉터리라 절대 삭제하지 않고, 가장 최근 실행도
-    크기 초과와 무관하게 유지한다(방금 만든 결과 보호). max_bytes<=0 이면 개수
-    정책만 적용한다. 실패는 무시한다(정리 실패가 실험 결과/API 를 망가뜨리면 안 된다).
+    각 정책과 무관하게 유지한다(방금 만든 결과 보호). 0 이하 값은 해당 정책을
+    끈다. 실패는 무시한다(정리 실패가 실험 결과/API 를 망가뜨리면 안 된다).
     """
     try:
         names = sorted(
@@ -113,6 +116,19 @@ def prune_results(results_dir, keep, max_bytes=0, active_run_id=None):
             size = dir_size(os.path.join(results_dir, name))
             if remove(name):
                 total -= size
+
+    if max_age_seconds > 0:
+        now = time.time()
+        remaining = [n for n in names if os.path.isdir(os.path.join(results_dir, n))]
+        for name in remaining:
+            if name == active_run_id:
+                continue
+            try:
+                age = now - os.path.getmtime(os.path.join(results_dir, name))
+            except OSError:
+                continue
+            if age > max_age_seconds:
+                remove(name)
     return removed
 
 
@@ -202,7 +218,7 @@ class ExperimentManager:
             log_file.close()
         except OSError:
             pass
-        prune_results(RESULTS_DIR, MAX_RESULTS, MAX_RESULT_BYTES)
+        prune_results(RESULTS_DIR, MAX_RESULTS, MAX_RESULT_BYTES, MAX_RESULT_AGE_SECONDS)
 
     @staticmethod
     def _terminate(proc, sig):
@@ -427,7 +443,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     os.makedirs(RESULTS_DIR, exist_ok=True)
-    prune_results(RESULTS_DIR, MAX_RESULTS, MAX_RESULT_BYTES)
+    prune_results(RESULTS_DIR, MAX_RESULTS, MAX_RESULT_BYTES, MAX_RESULT_AGE_SECONDS)
     Handler.manager = ExperimentManager()
     server = ThreadingHTTPServer(('0.0.0.0', PORT), Handler)
     print(f'uberos experiment API listening on :{PORT} (results: {RESULTS_DIR})', flush=True)

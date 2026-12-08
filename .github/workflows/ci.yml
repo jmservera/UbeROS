@@ -157,3 +157,14 @@ jobs:
                 echo "::endgroup::"
               done
             '
+
+      - name: Test eval_slam against evo
+        # evo is not a runtime dependency; install it ad hoc on the disposable
+        # runner to cross-check the ATE/RPE math. The test SKIPs when evo is
+        # missing, so require the OK marker instead of trusting the exit code.
+        env:
+          PYTHONPATH: tools/uberos_slam_tools
+        run: |
+          python3 -m pip install --quiet --break-system-packages evo
+          python3 tools/uberos_slam_tools/test/test_eval_slam_evo.py | tee evo.log
+          grep -q EVAL_EVO_TEST_OK evo.log
