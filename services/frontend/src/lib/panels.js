@@ -179,13 +179,6 @@ export function buildEditorPanel(el) {
   el.appendChild(makeIframe(PANEL_DEFS.editor.url));
 }
 
-// PANEL_DEFS 에 등록된 프록시 경로를 그대로 여는 범용 iframe 패널. 새 도구는
-// PANEL_DEFS 항목(+필요 시 프록시 location)만 추가하면 된다 (NFR-MAINT-1).
-export function buildIframePanel(el, container) {
-  const def = PANEL_DEFS[container?.componentType];
-  el.appendChild(makeIframe(def?.url ?? '/'));
-}
-
 // SLAM Lab 패널: services/experiment API 를 직접 호출하는 Svelte 컴포넌트.
 // Golden Layout 이 패널을 파괴할 때(팝아웃/도크백/닫기) unmount 한다.
 export function buildSlamLabPanel(el) {
