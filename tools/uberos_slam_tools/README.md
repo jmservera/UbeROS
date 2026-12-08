@@ -31,6 +31,7 @@ python3 src/uberos_slam_tools/test/test_tum.py
 python3 src/uberos_slam_tools/test/test_scan_logic.py
 python3 src/uberos_slam_tools/test/test_gt_logger.py
 python3 src/uberos_slam_tools/test/test_bag_eval.py
+python3 src/uberos_slam_tools/test/test_bag_eval_integration.py
 # experiment API error paths (server.py is mounted at /experiment)
 python3 /experiment/test_server.py
 # evo가 설치된 환경에서만:

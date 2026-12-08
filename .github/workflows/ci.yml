@@ -150,7 +150,8 @@ jobs:
               cd /pkg
               for test in test/test_eval_slam.py test/test_eval_slam_edge.py \
                           test/test_tum.py test/test_scan_logic.py \
-                          test/test_gt_logger.py test/test_bag_eval.py; do
+                          test/test_gt_logger.py test/test_bag_eval.py \
+                          test/test_bag_eval_integration.py; do
                 echo "::group::$test"
                 python3 "$test"
                 echo "::endgroup::"
