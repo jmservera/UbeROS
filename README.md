@@ -207,15 +207,17 @@ If a browser blocks clipboard access, use the keyboard shortcut again after gran
 The `ros` service also hosts a small experiment API (`services/experiment/server.py`,
 port 9100, routed by the proxy at `/experiment/`). The **SLAM Lab** panel in the
 window manager starts/stops TB3 + Nav2 + SLAM Toolbox runs inside the ROS
-container and shows the resulting ATE/RPE metrics. Runs are isolated on
-`ROS_DOMAIN_ID=77` (the stack itself stays on 42) and write bag/map/TUM/metrics
-to the `experiment-results` volume.
+container, shows the resulting ATE/RPE metrics, lists past runs, and re-evaluates
+a saved run's bag offline. Runs are isolated on `ROS_DOMAIN_ID=77` (the stack
+itself stays on 42) and write bag/map/TUM/metrics to the `experiment-results`
+volume.
 
 ```bash
 curl -s http://localhost:8080/experiment/api/status
 curl -s -X POST -H 'Content-Type: application/json' -d '{"duration":45}' \
   http://localhost:8080/experiment/api/start
 curl -s -X POST http://localhost:8080/experiment/api/stop
+curl -s -X POST http://localhost:8080/experiment/api/runs/<run_id>/evaluate
 ```
 
 The runner lives in the ROS workspace at `uberos_slam_tools/scripts/slam_experiment.sh`;

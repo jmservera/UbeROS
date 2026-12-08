@@ -1,5 +1,7 @@
 // Use ESM named import for Topic from roslib v2.x instead of the legacy bundle.
 import { Topic } from 'roslib';
+import { mount, unmount } from 'svelte';
+import SlamLabPanel from './SlamLabPanel.svelte';
 import { onRosStatus, startRos } from './ros.js';
 
 // Panel content builders for the Golden Layout window manager.
@@ -77,9 +79,8 @@ export const PANEL_DEFS = {
   'slam-lab': {
     componentType: 'slam-lab',
     title: 'SLAM Lab',
-    // services/experiment 의 실험 API UI (시작/중지/상태/metrics). 프록시가
-    // /experiment/ 로 라우팅하므로 같은 오리진 iframe 으로 동작한다.
-    url: '/experiment/',
+    // services/experiment API 를 직접 사용하는 네이티브 Svelte 패널
+    // (실험 시작/중지, 지표, 실행 이력, bag 재평가).
     popout: true,
     singleton: true,
   },
@@ -183,6 +184,13 @@ export function buildEditorPanel(el) {
 export function buildIframePanel(el, container) {
   const def = PANEL_DEFS[container?.componentType];
   el.appendChild(makeIframe(def?.url ?? '/'));
+}
+
+// SLAM Lab 패널: services/experiment API 를 직접 호출하는 Svelte 컴포넌트.
+// Golden Layout 이 패널을 파괴할 때(팝아웃/도크백/닫기) unmount 한다.
+export function buildSlamLabPanel(el) {
+  const app = mount(SlamLabPanel, { target: el });
+  return () => unmount(app);
 }
 
 // Returns a cleanup function that removes the onRosStatus listener and

@@ -9,11 +9,14 @@
   POST /api/stop      실행 중 실험에 SIGINT
   GET  /api/results   저장된 실험 목록 + metrics
   GET  /api/log       현재/마지막 실행의 runner.log 꼬리
+  POST /api/runs/<run_id>/evaluate  bag 오프라인 재평가 (bag_eval)
 
 보안: 임의 명령 실행 없음. duration 은 10..600 으로 제한되고 스크립트 경로는 고정.
+run_id 는 타임스탬프 형식만 허용되어 경로 탈출이 불가능하다.
 """
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -27,6 +30,10 @@ WORKSPACE = os.environ.get('EXPERIMENT_WORKSPACE', '/ros_ws')
 SCRIPT = os.path.join(WORKSPACE, 'src/uberos_slam_tools/scripts/slam_experiment.sh')
 PORT = int(os.environ.get('EXPERIMENT_PORT', '9100'))
 MIN_DURATION, MAX_DURATION = 10, 600
+# 실행 디렉터리 이름은 타임스탬프뿐이다. 이 형식 외에는 경로에 쓰지 않는다.
+RUN_ID_RE = re.compile(r'^\d{8}-\d{6}$')
+# bag 오프라인 재평가 상한.
+EVAL_TIMEOUT = 300
 
 # 자원/타임아웃 가드:
 # - 동시 실행은 1개로 제한된다 (ExperimentManager.start 가 409 로 거부).
@@ -83,6 +90,7 @@ class ExperimentManager:
 
     def __init__(self):
         self.lock = threading.Lock()
+        self.eval_lock = threading.Lock()
         self.proc = None
         self.run_id = None
         self.started_at = None
@@ -221,8 +229,52 @@ class ExperimentManager:
         for name in sorted(os.listdir(RESULTS_DIR), reverse=True):
             run_dir = os.path.join(RESULTS_DIR, name)
             if os.path.isdir(run_dir):
-                runs.append({'run_id': name, 'metrics': read_metrics(run_dir)})
+                runs.append({
+                    'run_id': name,
+                    'metrics': read_metrics(run_dir),
+                    'offline_metrics': read_metrics(os.path.join(run_dir, 'offline')),
+                })
         return runs
+
+    def evaluate(self, run_id, delta=1.0, max_dt=0.05):
+        """저장된 bag 을 bag_eval 로 재평가해 <run>/offline 에 지표를 남긴다."""
+        if not RUN_ID_RE.match(run_id):
+            raise RuntimeError('잘못된 실행 ID 입니다')
+        if not (0 < delta <= 60) or not (0 < max_dt <= 1):
+            raise ValueError('delta 는 (0,60], max_dt 는 (0,1] 범위여야 합니다')
+        if not self.eval_lock.acquire(blocking=False):
+            raise RuntimeError('재평가가 이미 진행 중입니다')
+        try:
+            if self._running():
+                raise RuntimeError('실험이 실행 중입니다. 종료 후 재평가하세요')
+            if not os.path.exists(os.path.join(WORKSPACE, 'install/setup.bash')):
+                raise RuntimeError('워크스페이스가 빌드되지 않았습니다')
+            run_dir = os.path.join(RESULTS_DIR, run_id)
+            bag = os.path.join(run_dir, 'bag')
+            if not os.path.exists(os.path.join(bag, 'metadata.yaml')):
+                raise RuntimeError('bag 이 없습니다 (실행 결과 확인)')
+            out = os.path.join(run_dir, 'offline')
+            cmd = ['ros2', 'run', 'uberos_slam_tools', 'bag_eval',
+                   '--bag', bag, '--out', out,
+                   '--delta', str(delta), '--max-dt', str(max_dt)]
+            gt = os.path.join(run_dir, 'gt.tum')
+            if os.path.exists(gt):
+                cmd += ['--gt', gt, '--ref-label', 'Gazebo ground truth (model pose)']
+            env = dict(os.environ)
+            for key in ('ROS_DISCOVERY_SERVER', 'FASTDDS_DEFAULT_PROFILES_FILE'):
+                env.pop(key, None)
+            env['ROS_DOMAIN_ID'] = os.environ.get('EXPERIMENT_ROS_DOMAIN_ID', '77')
+            try:
+                proc = subprocess.run(cmd, cwd=WORKSPACE, env=env, timeout=EVAL_TIMEOUT,
+                                      capture_output=True, text=True)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(f'재평가 타임아웃 ({EVAL_TIMEOUT}s)') from None
+            if proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout or '').strip()[-500:]
+                raise RuntimeError(f'재평가 실패: {detail}')
+            return {'run_id': run_id, 'offline_metrics': read_metrics(out)}
+        finally:
+            self.eval_lock.release()
 
 
 INDEX_HTML = """<!doctype html>
@@ -314,6 +366,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, self.manager.start(duration))
             if path == '/api/stop':
                 return self._json(200, self.manager.stop())
+            run_eval = re.match(r'^/api/runs/([0-9]{8}-[0-9]{6})/evaluate$', path)
+            if run_eval:
+                body = self._read_json()
+                delta = float(body.get('delta', 1.0))
+                max_dt = float(body.get('max_dt', 0.05))
+                return self._json(200, self.manager.evaluate(run_eval.group(1), delta, max_dt))
             return self._json(404, {'error': 'not found'})
         except RuntimeError as err:
             return self._json(409, {'error': str(err)})

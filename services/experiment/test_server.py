@@ -144,6 +144,29 @@ class ExperimentApiTest(unittest.TestCase):
         code, _ = self.request('POST', '/api/start', raw=b'{not json')
         self.assertEqual(code, 400)
 
+    def test_evaluate_unknown_run_409(self):
+        self.wait_idle()
+        code, _ = self.request('POST', '/api/runs/20200101-000000/evaluate', {})
+        self.assertEqual(code, 409)
+
+    def test_evaluate_invalid_run_id_404(self):
+        code, _ = self.request('POST', '/api/runs/not-a-run/evaluate', {})
+        self.assertEqual(code, 404)
+
+    def test_evaluate_bad_params_400(self):
+        self.wait_idle()
+        code, _ = self.request('POST', '/api/runs/20200101-000000/evaluate', {'delta': 0})
+        self.assertEqual(code, 400)
+
+    def test_evaluate_while_running_409(self):
+        self.wait_idle()
+        code, _ = self.request('POST', '/api/start', {'duration': 30})
+        self.assertEqual(code, 200)
+        code, _ = self.request('POST', '/api/runs/20200101-000000/evaluate', {})
+        self.assertEqual(code, 409)
+        self.request('POST', '/api/stop')
+        self.wait_idle()
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
