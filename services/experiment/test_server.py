@@ -168,5 +168,53 @@ class ExperimentApiTest(unittest.TestCase):
         self.wait_idle()
 
 
+class PruneResultsTest(unittest.TestCase):
+    """결과 보존 정책(개수 + 용량) 단위 테스트."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix='exp-prune-')
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _make_run(self, name, size):
+        path = os.path.join(self.dir, name)
+        os.makedirs(path)
+        with open(os.path.join(path, 'blob'), 'wb') as handle:
+            handle.write(b'x' * size)
+        return path
+
+    def test_count_policy(self):
+        for i in range(5):
+            self._make_run(f'2026010{i}-000000', 10)
+        removed = server.prune_results(self.dir, 2)
+        self.assertEqual(len(removed), 3)
+        self.assertEqual(sorted(os.listdir(self.dir)),
+                         ['20260103-000000', '20260104-000000'])
+
+    def test_size_policy(self):
+        names = [f'2026010{i}-000000' for i in range(4)]
+        for name in names:
+            self._make_run(name, 1000)
+        removed = server.prune_results(self.dir, 10, max_bytes=2500)
+        # 최신 2개(2000B)만 유지, 오래된 2개 삭제.
+        self.assertEqual(sorted(os.listdir(self.dir)), names[-2:])
+        self.assertEqual(len(removed), 2)
+
+    def test_newest_and_active_are_kept(self):
+        names = [f'2026010{i}-000000' for i in range(3)]
+        for name in names:
+            self._make_run(name, 1000)
+        server.prune_results(self.dir, 1, max_bytes=1, active_run_id=names[0])
+        # 크기 초과여도 최신 실행과 실행 중 디렉터리는 남는다.
+        self.assertEqual(sorted(os.listdir(self.dir)), [names[0], names[2]])
+
+    def test_size_policy_disabled(self):
+        for i in range(3):
+            self._make_run(f'2026010{i}-000000', 1000)
+        server.prune_results(self.dir, 10, max_bytes=0)
+        self.assertEqual(len(os.listdir(self.dir)), 3)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

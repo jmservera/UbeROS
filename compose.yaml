@@ -67,9 +67,10 @@ services:
       EXPERIMENT_RESULTS_DIR: /results
       EXPERIMENT_PORT: "9100"
       EXPERIMENT_ROS_DOMAIN_ID: ${EXPERIMENT_ROS_DOMAIN_ID:-77}
-      # 자원/타임아웃 가드: 실행 상한 = duration + grace, 보존 결과 개수.
+      # 자원/타임아웃 가드: 실행 상한 = duration + grace, 보존 결과 개수/용량.
       EXPERIMENT_TIMEOUT_GRACE: ${EXPERIMENT_TIMEOUT_GRACE:-180}
       EXPERIMENT_MAX_RESULTS: ${EXPERIMENT_MAX_RESULTS:-20}
+      EXPERIMENT_MAX_RESULT_GB: ${EXPERIMENT_MAX_RESULT_GB:-10}
     volumes:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
       # The SLAM toolkit ships with the app, so it is mounted from the repo

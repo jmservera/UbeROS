@@ -225,8 +225,9 @@ offline re-evaluation of a recorded bag is `ros2 run uberos_slam_tools bag_eval`
 
 Resource guards: only one experiment runs at a time (a second start is rejected
 with 409); a run is force-stopped after `duration + EXPERIMENT_TIMEOUT_GRACE`
-(default 180s, TERM then KILL); and only the newest `EXPERIMENT_MAX_RESULTS`
-(default 20) result directories are kept. Both knobs live in `.env`/compose.
+(default 180s, TERM then KILL); and results are kept within `EXPERIMENT_MAX_RESULTS`
+(default 20 runs) and `EXPERIMENT_MAX_RESULT_GB` (default 10GB total, oldest runs
+removed first, newest and running run always kept). All knobs live in `.env`/compose.
 
 ### Measuring install time
 UbeROS targets a first run under 5 minutes on a clean host (goal G-001). The
