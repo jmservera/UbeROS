@@ -70,6 +70,14 @@ RUN mkdir -p /ros_ws/src
 WORKDIR /ros_ws
 
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
+COPY config/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_fastdds2.xml
+# Fast DDS 3.x(Kilted+)와 2.x(Jazzy)는 discoveryServersList 문법이 다르다.
+# 빌드 시점의 ROS_DISTRO 에 맞는 프로필을 active 파일로 선택한다.
+RUN if [ "${ROS_DISTRO}" = "jazzy" ]; then \
+        cp /etc/ros/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_active.xml; \
+    else \
+        cp /etc/ros/dds_discovery.xml /etc/ros/dds_discovery_active.xml; \
+    fi
 COPY entrypoint.sh /entrypoint.sh
 COPY tmux.conf /root/.tmux.conf
 COPY uberos-term.sh /usr/local/bin/uberos-term
@@ -77,7 +85,7 @@ RUN chmod +x /entrypoint.sh /usr/local/bin/uberos-term
 
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery_active.xml
 
 # rosbridge WebSocket and ttyd. Exposed for inter-container use only; the proxy
 # is the sole ingress and these ports must never be host-published.

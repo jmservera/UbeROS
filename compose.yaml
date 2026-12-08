@@ -60,8 +60,11 @@ services:
     environment:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # /etc/ros/dds_discovery*.xml instead.
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
       # SLAM 실험 API (services/experiment/server.py). 결과는 experiment-results
       # 볼륨에 남고, 실험 자체는 별도 도메인(77)으로 격리된다.
       EXPERIMENT_RESULTS_DIR: /results
@@ -124,11 +127,14 @@ services:
     environment:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # the XML profile below.
       # The co-located ros_gz bridge (Theme E) joins the ROS graph over the
       # discovery server via unicast; this XML profile (bundled in the image)
       # points its DDS participant at discovery-server:11811 (FR-E3/FR-E4).
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
     volumes:
       - ./simulation:/simulation:ro
       - gazebo-home:/root/.gz
@@ -164,8 +170,11 @@ services:
       DISPLAY: ":99"
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
       RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
-      ROS_DISCOVERY_SERVER: discovery-server:11811
-      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery.xml
+      # ROS_DISCOVERY_SERVER is intentionally NOT set: when present,
+      # rmw_fastrtps overrides the discovery-server XML profile (observed to
+      # break discovery on Fast DDS 2.x / Jazzy). The server address lives in
+      # /etc/ros/dds_discovery*.xml instead.
+      FASTDDS_DEFAULT_PROFILES_FILE: /etc/ros/dds_discovery_active.xml
     networks:
       - ros_net
       - web_net

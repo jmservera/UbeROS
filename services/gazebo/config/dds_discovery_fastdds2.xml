@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Fast DDS 2.x (ROS 2 Jazzy) discovery-server profile.
+
+  dds_discovery.xml is written for Fast DDS 3.x (ROS 2 Kilted), where
+  discoveryServersList holds <locator> children directly. Fast DDS 2.x expects
+  a <RemoteServer prefix="GUID"> wrapper with a metatrafficUnicastLocatorList;
+  feeding it the 3.x form leaves the server list empty, so participants never
+  reach the discovery server and the whole ROS graph silently stays isolated
+  (rosapi/rosbridge cannot see each other or the simulators).
+
+  The prefix below is the fixed GUID prefix of discovery server id 0
+  ("44.53.00.5f..." = "DS" + fixed bytes), as printed by `fastdds discovery`.
+
+  Keep aligned with dds_discovery.xml; the Dockerfiles pick the right file for
+  the build-time ROS_DISTRO.
+-->
+<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <profiles>
+    <participant profile_name="uberos_discovery_client" is_default_profile="true">
+      <rtps>
+        <builtin>
+          <discovery_config>
+            <discoveryProtocol>SUPER_CLIENT</discoveryProtocol>
+            <discoveryServersList>
+              <RemoteServer prefix="44.53.00.5f.45.50.52.4f.53.49.4d.41">
+                <metatrafficUnicastLocatorList>
+                  <locator>
+                    <udpv4>
+                      <address>discovery-server</address>
+                      <port>11811</port>
+                    </udpv4>
+                  </locator>
+                </metatrafficUnicastLocatorList>
+              </RemoteServer>
+            </discoveryServersList>
+          </discovery_config>
+        </builtin>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>
