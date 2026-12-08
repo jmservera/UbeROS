@@ -59,6 +59,11 @@ jobs:
           docker compose exec -T ros bash -lc
           "source /opt/ros/\$ROS_DISTRO/setup.bash && ros2 node list"
 
+      - name: Smoke test — SLAM Lab experiment API
+        # The proxy must route /experiment/ to the API the ros entrypoint
+        # starts; a bare status call exercises both the route and the server.
+        run: curl -sf http://localhost:8080/experiment/api/status
+
       # ── Playwright acceptance tests (core + expanded integration slice) ──
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -73,7 +78,7 @@ jobs:
         working-directory: tests
         run: npx playwright install --with-deps chromium
 
-      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9)
+      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9 + S15)
         working-directory: tests
         run: >
           npm test --
@@ -86,6 +91,7 @@ jobs:
           acceptance/s5b-popout-dockback.spec.js
           acceptance/s7-system-menu.spec.js
           acceptance/s9-service-reset.spec.js
+          acceptance/s15-slam-lab.spec.js
 
       # Remaining browser-only coverage stays out of CI for now:
       # S6 exercises editor file persistence and S8 covers auth toggle modes.

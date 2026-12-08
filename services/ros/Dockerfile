@@ -21,11 +21,11 @@ LABEL org.opencontainers.image.version="${UBEROS_VERSION}" \
 # Install colcon toolchain, rosbridge, rosapi, and utilities.
 # procps provides pgrep; curl/wget used by tooling and health probing.
 #
-# The ros_gz bridge is NOT installed here (Theme E, FR-E6): it runs co-located
-# with `gz sim` in the gazebo container so the gz-transport hop stays
-# intra-container and only its DDS side crosses the network. This image would
-# only need `ros-gz` if a ROS-side node consumed ros_gz_interfaces, which none
-# currently do.
+# SLAM/Nav2 lab toolchain (workspace experiments): Nav2, SLAM Toolbox,
+# TurtleBot3 (+Gazebo launch), xacro, ros_gz bridge/sim, teleop and Foxglove.
+# Note: the stack's own gz sim still runs co-located with the bridge in the
+# gazebo container (Theme E, FR-E6); the ros_gz packages here exist so a
+# TurtleBot3 SLAM launch can spawn its own simulator inside this container.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         python3-colcon-common-extensions \
@@ -34,6 +34,15 @@ RUN apt-get update \
         ros-${ROS_DISTRO}-rosbridge-suite \
         ros-${ROS_DISTRO}-rosapi \
         ros-${ROS_DISTRO}-turtlesim \
+        ros-${ROS_DISTRO}-nav2-bringup \
+        ros-${ROS_DISTRO}-slam-toolbox \
+        ros-${ROS_DISTRO}-turtlebot3 \
+        ros-${ROS_DISTRO}-turtlebot3-gazebo \
+        ros-${ROS_DISTRO}-xacro \
+        ros-${ROS_DISTRO}-ros-gz-bridge \
+        ros-${ROS_DISTRO}-ros-gz-sim \
+        ros-${ROS_DISTRO}-teleop-twist-keyboard \
+        ros-${ROS_DISTRO}-foxglove-bridge \
         procps \
         tmux \
         curl \

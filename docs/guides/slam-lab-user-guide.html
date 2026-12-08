@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UbeROS SLAM Lab 사용자 가이드</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 1.2rem 4rem;
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+    background: #0f1115; color: #d7dde5; line-height: 1.65;
+  }
+  header.hero {
+    max-width: 980px; margin: 0 auto; padding: 3rem 0 1rem;
+    border-bottom: 1px solid #232a35;
+  }
+  header.hero h1 { margin: 0 0 .4rem; font-size: 2.1rem; color: #f2f6fb; }
+  header.hero p { margin: 0; color: #8b97a8; }
+  main { max-width: 980px; margin: 0 auto; }
+  section { padding-top: 2.2rem; }
+  h2 { font-size: 1.45rem; color: #f2f6fb; border-left: 4px solid #4f9cf9; padding-left: .6rem; }
+  h3 { font-size: 1.12rem; color: #cfe2ff; margin-top: 1.8rem; }
+  a { color: #6fb3ff; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .94rem; }
+  th, td { border: 1px solid #263042; padding: .45rem .65rem; text-align: left; vertical-align: top; }
+  th { background: #161c26; color: #cfe2ff; }
+  tr:nth-child(even) td { background: #121721; }
+  code { background: #1a212d; border: 1px solid #263042; border-radius: 4px; padding: 0 .3rem; font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
+  pre {
+    background: #0a0d12; border: 1px solid #263042; border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; font-size: .9rem;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .callout { border-left: 4px solid #4f9cf9; background: #131a24; padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; }
+  .callout.warn { border-color: #f0b429; }
+  .callout.danger { border-color: #e5534b; }
+  .callout strong { color: #f2f6fb; }
+  nav.toc { background: #131822; border: 1px solid #232a35; border-radius: 10px; padding: 1rem 1.4rem; margin-top: 1.6rem; }
+  nav.toc ol { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  .badge { display: inline-block; font-size: .78rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid #2f3b4f; color: #9fb3cc; }
+  .ok { color: #57d38c; } .warn { color: #f0b429; } .err { color: #ff7b72; }
+  footer { max-width: 980px; margin: 3rem auto 0; padding-top: 1.2rem; border-top: 1px solid #232a35; color: #7d899a; font-size: .9rem; }
+  @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>UbeROS SLAM Lab 사용자 가이드</h1>
+  <p>브라우저에서 TurtleBot3 · Nav2 · SLAM Toolbox 실험을 실행하고 지표로 평가하기 · 버전 1.0</p>
+</header>
+
+<main>
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#overview">개요</a></li>
+    <li><a href="#components">구성 요소</a></li>
+    <li><a href="#quickstart">빠른 시작</a></li>
+    <li><a href="#panel">SLAM Lab 패널</a></li>
+    <li><a href="#api">실험 API 레퍼런스</a></li>
+    <li><a href="#artifacts">실험 결과물 읽기</a></li>
+    <li><a href="#offline">오프라인 재평가</a></li>
+    <li><a href="#cli">CLI로 직접 실행</a></li>
+    <li><a href="#guards">자원 · 타임아웃 · 보존 가드</a></li>
+    <li><a href="#multi-ros">다중 ROS2 환경 운영 규칙</a></li>
+    <li><a href="#troubleshooting">트러블슈팅</a></li>
+    <li><a href="#checklist">체크리스트</a></li>
+    <li><a href="#files">파일 위치 요약</a></li>
+    <li><a href="#credits">출처 · 라이선스</a></li>
+  </ol>
+</nav>
+
+<!-- ===================================================================== -->
+<section id="overview">
+<h2>1. 개요</h2>
+<p>
+  <strong>SLAM Lab</strong>은 UbeROS 안에서 TurtleBot3 시뮬레이션(Gazebo), Nav2, SLAM Toolbox를
+  한 번에 기동하고, 주행 중 생성된 지도·궤적·rosbag을 저장한 뒤
+  <strong>ATE/RPE 지표</strong>로 정량 평가하는 실습 환경입니다.
+</p>
+<ul>
+  <li>브라우저에서 시작/중지하고 상태·지표·로그를 바로 확인합니다.</li>
+  <li>실험은 <strong>ROS 컨테이너 내부</strong>의 Gazebo(Harmonic)에서 실행되어 화면에 표시되는 시뮬레이터 서비스(Ionic)와 분리됩니다.</li>
+  <li>실험 결과는 볼륨에 보존되어 <strong>같은 bag을 다시 평가</strong>할 수 있습니다.</li>
+  <li>동시 실행 1개, 실행 시간 상한, 결과 개수 보존 정책이 기본 적용됩니다.</li>
+</ul>
+<div class="callout">
+  <strong>전제:</strong> UbeROS 스택이 실행 중이어야 합니다(<code>docker compose up -d</code>).
+  브라우저 접속 주소는 <code>http://localhost:8080</code> (설정에 따라 <code>UBEROS_PORT</code>)입니다.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="components">
+<h2>2. 구성 요소</h2>
+<table>
+  <tr><th>구성</th><th>역할</th><th>위치</th></tr>
+  <tr><td>SLAM Lab 패널</td><td>시작/중지, 상태·지표·로그 표시</td><td>UbeROS 창 관리자 → Panels → SLAM Lab</td></tr>
+  <tr><td>실험 API</td><td>실험 프로세스 생명주기 관리(HTTP, 포트 9100)</td><td><code>services/experiment/server.py</code> (ROS 컨테이너에서 실행)</td></tr>
+  <tr><td>SLAM 툴킷</td><td>실험 스크립트, 평가기, 기록기, TB3 월드</td><td><code>tools/uberos_slam_tools</code> (ROS 워크스페이스에 read-only 마운트)</td></tr>
+  <tr><td>Gazebo + Nav2 + SLAM Toolbox</td><td>시뮬레이션과 지도 생성</td><td>ROS 컨테이너 이미지에 설치됨</td></tr>
+  <tr><td>결과 볼륨</td><td>bag·지도·궤적·metrics 보존</td><td>Docker 볼륨 <code>uberos_experiment-results</code> (<code>/results</code>)</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="quickstart">
+<h2>3. 빠른 시작</h2>
+<ol>
+  <li>UbeROS 스택을 실행하고 브라우저로 <code>http://localhost:8080</code>에 접속합니다.</li>
+  <li>상단 메뉴 <strong>Panels</strong> → <strong>SLAM Lab</strong>을 클릭합니다.</li>
+  <li>길이(초)를 입력(기본 45, 허용 10–600)하고 <strong>Start</strong>를 누릅니다.</li>
+  <li>상태가 <code>running</code>으로 바뀌면 주행이 끝날 때까지 기다립니다(기동 포함 약 1–2분).</li>
+  <li>완료되면 <code>finished</code>와 함께 <code>ate_rmse_m</code> 등 지표 표가 표시됩니다.</li>
+</ol>
+<div class="callout warn">
+  <strong>팁:</strong> 실험 중에는 다른 Gazebo 시뮬레이터를 함께 띄우지 마세요. WSL2 자원 상한(기본 8GB/4 vCPU)에서
+  두 시뮬레이션이 동시에 돌면 느려지거나 OOM이 발생할 수 있습니다.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="panel">
+<h2>4. SLAM Lab 패널</h2>
+<h3>화면 구성</h3>
+<table>
+  <tr><th>요소</th><th>설명</th></tr>
+  <tr><td>길이(초)</td><td>주행·기록 시간. 10–600 범위로 자동 보정됩니다.</td></tr>
+  <tr><td>Start</td><td>새 실험을 시작합니다. 실행 중이면 409 오류가 표시됩니다.</td></tr>
+  <tr><td>Stop</td><td>실행 중 실험에 SIGTERM을 보내 정리 후 종료합니다. 실행 중이 아니면 409 오류.</td></tr>
+  <tr><td>상태 줄</td><td><code>idle</code> · <code>running</code> · <code>finished</code> + 실행 ID + 종료 코드</td></tr>
+  <tr><td>지표 표</td><td>완료된 실험의 <code>metrics.md</code> 값</td></tr>
+  <tr><td>Log</td><td>현재/마지막 실행의 <code>runner.log</code> 마지막 60줄</td></tr>
+</table>
+<h3>상태 값 의미</h3>
+<table>
+  <tr><th>상태</th><th>의미</th></tr>
+  <tr><td><code>idle</code></td><td>아직 실행한 적이 없음</td></tr>
+  <tr><td><code>running</code></td><td>실험 프로세스가 살아 있음 (<code>elapsed_s</code> 경과 시간)</td></tr>
+  <tr><td><code>finished</code></td><td>종료됨. <code>exit_code</code> 0 = 정상, 130/−15 = 중지 또는 타임아웃, 그 외 = 실패. <code>timed_out</code>이 true면 가드에 의해 강제 종료됨</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="api">
+<h2>5. 실험 API 레퍼런스</h2>
+<p>모든 경로는 단일 인그레스(프록시) 아래 <code>/experiment/</code>로 노출됩니다.</p>
+<table>
+  <tr><th>메서드 · 경로</th><th>설명</th><th>응답</th></tr>
+  <tr><td><code>GET /experiment/api/status</code></td><td>실행 상태 + 마지막 지표</td><td><code>{state, run_id, started_at, duration, elapsed_s, timed_out, exit_code, metrics}</code></td></tr>
+  <tr><td><code>POST /experiment/api/start</code></td><td>실험 시작. 본문 <code>{"duration": 45}</code> (선택, 기본 45)</td><td><code>{run_id, duration}</code></td></tr>
+  <tr><td><code>POST /experiment/api/stop</code></td><td>실행 중 실험 중지</td><td><code>{stopping: run_id}</code></td></tr>
+  <tr><td><code>GET /experiment/api/results</code></td><td>저장된 실행 목록과 지표</td><td><code>{runs: [{run_id, metrics}]}</code></td></tr>
+  <tr><td><code>GET /experiment/api/log</code></td><td>현재/마지막 실행 로그 꼬리</td><td><code>{log}</code></td></tr>
+  <tr><td><code>GET /experiment/healthz</code></td><td>헬스체크</td><td><code>{"status": "ok"}</code></td></tr>
+</table>
+<h3>오류 응답</h3>
+<table>
+  <tr><th>코드</th><th>상황</th></tr>
+  <tr><td class="warn">409</td><td>이미 실행 중 / 실행 중이 아닌데 stop / 워크스페이스 미빌드 / 실험 스크립트 없음</td></tr>
+  <tr><td class="warn">413</td><td>요청 본문이 4KB 초과</td></tr>
+  <tr><td class="warn">400</td><td>잘못된 JSON</td></tr>
+  <tr><td class="warn">404</td><td>알 수 없는 경로</td></tr>
+</table>
+<h3>예시 (bash)</h3>
+<pre><code># 상태 확인
+curl -s http://localhost:8080/experiment/api/status
+
+# 45초 실험 시작
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"duration":45}' http://localhost:8080/experiment/api/start
+
+# 중지
+curl -s -X POST http://localhost:8080/experiment/api/stop
+
+# 결과 목록
+curl -s http://localhost:8080/experiment/api/results</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="artifacts">
+<h2>6. 실험 결과물 읽기</h2>
+<p>한 실행의 결과 디렉터리(<code>/results/&lt;run_id&gt;/</code>)에는 다음 파일이 생성됩니다.</p>
+<table>
+  <tr><th>파일</th><th>설명</th></tr>
+  <tr><td><code>bag/</code></td><td>MCAP rosbag (<code>/scan /tf /tf_static /odom /map /cmd_vel /clock</code>)</td></tr>
+  <tr><td><code>map.pgm</code>, <code>map.yaml</code></td><td>실험 종료 시점의 점유 지도</td></tr>
+  <tr><td><code>est.tum</code></td><td>SLAM 추정 궤적 (map → base_footprint)</td></tr>
+  <tr><td><code>ref.tum</code></td><td>Gazebo DiffDrive 오도메트리 (odom → base_footprint)</td></tr>
+  <tr><td><code>gt.tum</code></td><td>Gazebo ground truth (SceneBroadcaster 모델 포즈)</td></tr>
+  <tr><td><code>metrics.md</code>, <code>metrics.csv</code></td><td>ATE/RPE 평가 결과</td></tr>
+  <tr><td><code>sim.log</code>, <code>bag.log</code>, <code>logger.log</code>, <code>gt.log</code>, <code>wander.log</code></td><td>각 단계 로그</td></tr>
+  <tr><td><code>runner.log</code></td><td>패널/API가 캡처한 전체 실행 로그</td></tr>
+</table>
+<h3>주요 지표</h3>
+<table>
+  <tr><th>지표</th><th>의미</th></tr>
+  <tr><td><code>matched_poses</code></td><td>시간 연관(max_dt 0.05s)된 추정/참조 포즈 쌍 수</td></tr>
+  <tr><td><code>ate_rmse_m</code></td><td>SE2 Umeyama 정렬 후 위치 오차의 RMSE [m] — <strong>낮을수록 좋음</strong></td></tr>
+  <tr><td><code>rpe_trans_rmse_m</code></td><td>1초 간격 상대 변위 오차 RMSE [m]</td></tr>
+  <tr><td><code>rpe_rot_rmse_deg</code></td><td>1초 간격 상대 회전 오차 RMSE [deg]</td></tr>
+  <tr><td><code>align_theta_deg</code>, <code>align_tx_m</code>, <code>align_ty_m</code></td><td>추정 궤적을 참조에 맞춘 정렬 변환</td></tr>
+</table>
+<div class="callout">
+  <strong>실측 예시</strong> (TB3 샌드박스 월드, waffle): 45초 실험에서 ATE ≈ 0.02–0.03 m,
+  RPE ≈ 0.01–0.02 m / 1–3°, 15초 실험에서 ATE ≈ 0.007 m. 값은 주행 경로·시간에 따라 달라집니다.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="offline">
+<h2>7. 오프라인 재평가</h2>
+<p>
+  시뮬레이터 없이 저장된 bag만으로 지도·궤적·지표를 다시 만들 수 있습니다.
+  같은 데이터에 평가 파라미터를 바꿔 반복 비교할 때 유용합니다.
+</p>
+<pre><code># ROS 컨테이너 안에서
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;run_id&gt;/bag \
+  --out /results/&lt;run_id&gt;/offline \
+  --gt  /results/&lt;run_id&gt;/gt.tum        # 생략하면 odom 기준 평가</code></pre>
+<ul>
+  <li><code>/map</code> → <code>map.pgm/yaml</code> (마지막 지도)</li>
+  <li><code>/odom</code> → <code>ref.tum</code></li>
+  <li><code>/tf</code> 합성(map→base_footprint) → <code>est.tum</code> (10Hz 샘플링)</li>
+  <li><code>--delta</code>, <code>--max-dt</code>로 지표 파라미터 변경 가능</li>
+</ul>
+<p>검증 예: 같은 bag에서 오프라인 <code>est.tum</code>은 런타임 대비 ATE 0.007 m 이내로 일치하고, 지도는 동일 크기에 픽셀 차이 4.8% 수준입니다.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="cli">
+<h2>8. CLI로 직접 실행</h2>
+<p>패널/API 없이 ROS 컨테이너 터미널에서 직접 실행할 수도 있습니다.</p>
+<pre><code># ROS 컨테이너 접속 (UbeROS Terminal 패널 또는)
+docker exec -it uberos-ros-1 bash
+
+source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+cd /ros_ws/src/uberos_slam_tools
+OUT=/ros_ws/results/manual-1 bash scripts/slam_experiment.sh 45</code></pre>
+<div class="callout">
+  <strong>격리:</strong> 스크립트는 <code>ROS_DOMAIN_ID=77</code>과 기본 multicast discovery를 사용해
+  UbeROS 스택(도메인 42)과 충돌하지 않습니다.
+</div>
+<h3>패키지 테스트</h3>
+<pre><code>source /opt/ros/jazzy/setup.bash
+cd /ros_ws && colcon build --symlink-install --packages-select uberos_slam_tools
+source install/setup.bash
+cd src/uberos_slam_tools
+python3 test/test_eval_slam.py
+python3 test/test_eval_slam_edge.py
+python3 test/test_tum.py
+python3 test/test_scan_logic.py
+python3 test/test_gt_logger.py
+python3 test/test_bag_eval.py
+python3 /experiment/test_server.py     # 실험 API 에러 경로</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="guards">
+<h2>9. 자원 · 타임아웃 · 보존 가드</h2>
+<table>
+  <tr><th>정책</th><th>동작</th><th>설정 (기본값)</th></tr>
+  <tr><td>동시성</td><td>실험은 1개만 실행. 두 번째 시작 요청은 409</td><td>고정</td></tr>
+  <tr><td>타임아웃</td><td><code>duration + grace</code> 초과 시 SIGTERM → 15초 후 SIGKILL, 남은 시뮬레이터 프로세스 회수, <code>timed_out=true</code></td><td><code>EXPERIMENT_TIMEOUT_GRACE</code> (180)</td></tr>
+  <tr><td>길이 상한</td><td>10–600초로 클램프</td><td>고정</td></tr>
+  <tr><td>결과 보존</td><td>최신 N개만 유지, 오래된 실행 디렉터리 삭제(실행 중은 제외)</td><td><code>EXPERIMENT_MAX_RESULTS</code> (20)</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="multi-ros">
+<h2>10. 다중 ROS2 환경 운영 규칙</h2>
+<p>이 PC에는 UbeROS 외에 remrob-slam-lab(Docker Desktop)과 네이티브 ROS2 Jazzy가 함께 있습니다.</p>
+<h3>ROS 도메인</h3>
+<table>
+  <tr><th>도메인</th><th>사용자</th></tr>
+  <tr><td>42</td><td>UbeROS 스택, remrob-slam-lab, 물리 로봇</td></tr>
+  <tr><td>77</td><td>SLAM 실험 (기본값, <code>EXPERIMENT_ROS_DOMAIN_ID</code>)</td></tr>
+</table>
+<ul>
+  <li>실험은 항상 77로 실행합니다. 물리 로봇과 통신할 때만 도메인을 맞추고, 그 동안 다른 스택은 중지합니다.</li>
+  <li>같은 도메인에서 <code>/clock</code>·<code>/tf</code>를 이중 발행하지 않습니다 (Gazebo 2개 = clock 2개).</li>
+</ul>
+<h3>자원</h3>
+<ul>
+  <li>WSL2 상한: 8GB RAM / 4 vCPU / 8GB swap (<code>.wslconfig</code>).</li>
+  <li><strong>Gazebo 인스턴스는 한 번에 1개</strong>: UbeROS <code>gazebo</code> 서비스, SLAM 실험, remrob 시뮬레이션 중 하나만.</li>
+  <li>실험 전 <code>docker compose stop gazebo</code>로 서비스 Gazebo를 잠시 내리면 안정적입니다.</li>
+</ul>
+<h3>포트</h3>
+<table>
+  <tr><th>포트</th><th>서비스</th></tr>
+  <tr><td>8080</td><td>UbeROS 단일 인그레스(공개)</td></tr>
+  <tr><td>8088</td><td>remrob code-server</td></tr>
+  <tr><td>6080 / 5902 / 8765</td><td>remrob noVNC / VNC / Foxglove</td></tr>
+  <tr><td>9090 / 7681 / 9100 / 9000 / 9002 / 11811</td><td>내부 전용 (rosbridge, ttyd, 실험 API, control, gz ws, discovery)</td></tr>
+</table>
+<h3>인증</h3>
+<ul>
+  <li><code>UBEROS_AUTH=off</code>는 localhost 전용 전제입니다. LAN/VPN 노출 전에는 <code>basic</code> 인증을 켭니다.</li>
+  <li><code>/experiment/</code> API도 프록시 인증 정책을 그대로 상속합니다.</li>
+</ul>
+<h3>버전</h3>
+<ul>
+  <li>UbeROS <code>.env</code>는 <code>ROS_DISTRO=jazzy</code>, <code>GZ_RELEASE=ionic</code>으로 고정되어 있습니다. compose 기본값은 kilted이므로 <code>.env</code> 없이 <code>up</code> 하지 않습니다.</li>
+  <li>gz 버전은 컨테이너마다 다릅니다: <code>gazebo</code> 서비스 = Ionic 9.6, ROS 컨테이너 = Harmonic 8.15. 두 시뮬레이터를 같은 그래프에 연결하지 않습니다.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="troubleshooting">
+<h2>11. 트러블슈팅</h2>
+<table>
+  <tr><th>증상</th><th>원인 / 조치</th></tr>
+  <tr><td>Start가 409 “이미 실험이 실행 중입니다”</td><td>먼저 실행 중인 실험을 멈추거나 Stop 후 재시도</td></tr>
+  <tr><td>Start가 409 “워크스페이스가 빌드되지 않았습니다”</td><td><code>docker exec uberos-ros-1 bash -lc "source /opt/ros/jazzy/setup.bash &amp;&amp; cd /ros_ws &amp;&amp; colcon build --symlink-install --packages-select uberos_slam_tools"</code></td></tr>
+  <tr><td>Stop 후에도 계속 실행</td><td>API가 30초 후 SIGKILL로 회수합니다. 확인: <code>docker exec uberos-ros-1 pgrep -af "slam_experiment|gz sim"</code></td></tr>
+  <tr><td>패널/API 무응답</td><td><code>docker compose restart ros</code> (실행 중 실험은 종료됨)</td></tr>
+  <tr><td>지표가 비어 있음</td><td>중지/타임아웃된 실행은 평가 전 종료되어 metrics가 없을 수 있음. 정상 완료 실행인지 exit_code로 확인</td></tr>
+  <tr><td>실험이 느리거나 OOM</td><td>다른 시뮬레이터 중지, <code>docker stats</code>·<code>free -h</code> 확인, 필요 시 <code>wsl --shutdown</code> 후 재기동</td></tr>
+  <tr><td>GT가 없어 odom 기준으로 평가됨</td><td><code>gt.tum</code>이 비었는지 확인. GT 월드(<code>tb3_sandbox_gt.sdf.xacro</code>)가 사용되는지 점검</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="checklist">
+<h2>12. 체크리스트</h2>
+<h3>실험 전</h3>
+<ul>
+  <li>Gazebo 인스턴스가 1개 이하인가</li>
+  <li><code>free -h</code>로 여유 메모리 확인</li>
+  <li>워크스페이스가 빌드되어 있는가 (<code>/ros_ws/install/setup.bash</code>)</li>
+</ul>
+<h3>외부 공개 전</h3>
+<ul>
+  <li><code>UBEROS_AUTH=basic</code> + <code>htpasswd</code> 설정</li>
+  <li>8088/6080/5902가 외부에 노출되지 않았는가</li>
+  <li>SSH 터널 또는 VPN 사용</li>
+</ul>
+<h3>종료 후</h3>
+<ul>
+  <li>잔여 프로세스 없는가 (<code>pgrep -af "slam_experiment|gz sim"</code>)</li>
+  <li>필요 없는 bag 정리 (<code>docker exec uberos-ros-1 rm -rf /results/&lt;run_id&gt;</code>)</li>
+  <li><code>docker compose down</code> 사용 (<code>-v</code>는 볼륨 삭제이므로 금지)</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="files">
+<h2>13. 파일 위치 요약</h2>
+<table>
+  <tr><th>경로</th><th>내용</th></tr>
+  <tr><td><code>tools/uberos_slam_tools/scripts/slam_experiment.sh</code></td><td>실험 오케스트레이션</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/uberos_slam_tools/eval_slam.py</code></td><td>ATE/RPE 평가기</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/uberos_slam_tools/bag_eval.py</code></td><td>bag 오프라인 재평가</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/worlds/tb3_sandbox_gt.sdf.xacro</code></td><td>GT 발행 TB3 월드</td></tr>
+  <tr><td><code>services/experiment/server.py</code></td><td>실험 API</td></tr>
+  <tr><td><code>services/experiment/test_server.py</code></td><td>API 에러 경로 테스트</td></tr>
+  <tr><td><code>docs/operations/wsl2-multi-ros-operations.md</code></td><td>다중 ROS2 운영 규칙</td></tr>
+  <tr><td><code>tests/acceptance/s15-slam-lab.spec.js</code></td><td>브라우저 인수 테스트</td></tr>
+  <tr><td><code>/results</code> (볼륨 <code>uberos_experiment-results</code>)</td><td>실험 결과 보존소</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="credits">
+<h2>14. 출처 · 라이선스</h2>
+<p>
+  SLAM 툴킷의 평가·기록 부분은 <strong>remrob-slam-lab</strong>(MIT)에서 이식했고,
+  UbeROS와 본 문서는 UbeROS 프로젝트(MIT)로 배포됩니다.
+  시뮬레이션은 Gazebo, 내비게이션은 Nav2, 지도화는 SLAM Toolbox, 로봇 모델은 TurtleBot3를 사용합니다.
+</p>
+</section>
+
+</main>
+
+<footer>
+  UbeROS SLAM Lab 사용자 가이드 · 생성일 2026-12-08 · 대상: WSL2(Ubuntu 24.04) + Docker Compose 환경
+</footer>
+
+</body>
+</html>

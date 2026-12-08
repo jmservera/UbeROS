@@ -7,6 +7,7 @@
     buildTerminalPanel,
     buildEditorPanel,
     buildRosStatusPanel,
+    buildIframePanel,
     buildSimulatorPanelFromState,
     defaultLayout,
     PANEL_DEFS,
@@ -88,6 +89,7 @@
     terminal: buildTerminalPanel,
     editor: buildEditorPanel,
     'ros-status': buildRosStatusPanel,
+    'slam-lab': buildIframePanel,
   };
 
   function loadSavedLayout() {
