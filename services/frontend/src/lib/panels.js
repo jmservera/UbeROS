@@ -203,7 +203,7 @@ export function buildRosStatusPanel(el) {
 
   const header = document.createElement('div');
   header.innerHTML =
-    '<span class="status-dot warn"></span><strong>ROS bridge</strong>: <span id="ros-state">connecting…</span>';
+    '<span class="status-dot warn"></span><strong>ROS bridge</strong>: <span id="ros-state">connecting…</span> <span id="ros-count" class="ros-count"></span>';
 
   const nodesTitle = document.createElement('p');
   nodesTitle.innerHTML = '<strong>Nodes</strong>';
@@ -222,11 +222,28 @@ export function buildRosStatusPanel(el) {
 
   const dot = header.querySelector('.status-dot');
   const stateText = header.querySelector('#ros-state');
+  const countText = header.querySelector('#ros-count');
   const logLines = [];
 
   // Track the active /rosout subscription so we can unsubscribe it when the
   // connection drops and reconnects, and when the panel is destroyed.
   let currentRosout = null;
+  // Periodic node-list refresh while connected (rosapi may come up after us).
+  let nodeTimer = null;
+
+  const refreshNodes = (ros) => {
+    ros.getNodes(
+      (nodes) => {
+        nodesList.textContent = nodes.length ? nodes.join('\n') : '(none)';
+        countText.textContent = `· ${nodes.length} nodes`;
+      },
+      () => {
+        nodesList.textContent =
+          '(노드 조회 실패 — rosapi 서비스(/rosapi/nodes)가 응답하지 않습니다)';
+        countText.textContent = '· node query failed';
+      }
+    );
+  };
 
   const unsubStatus = onRosStatus(({ status, ros }) => {
     stateText.textContent = status;
@@ -240,14 +257,9 @@ export function buildRosStatusPanel(el) {
         currentRosout = null;
       }
 
-      ros.getNodes(
-        (nodes) => {
-          nodesList.textContent = nodes.length ? nodes.join('\n') : '(none)';
-        },
-        () => {
-          nodesList.textContent = '(node query failed)';
-        }
-      );
+      if (nodeTimer) clearInterval(nodeTimer);
+      refreshNodes(ros);
+      nodeTimer = setInterval(() => refreshNodes(ros), 5000);
 
       const rosout = new Topic({
         ros,
@@ -262,11 +274,18 @@ export function buildRosStatusPanel(el) {
           .join('');
       });
       currentRosout = rosout;
+    } else if (nodeTimer) {
+      clearInterval(nodeTimer);
+      nodeTimer = null;
     }
   });
 
   return () => {
     unsubStatus();
+    if (nodeTimer) {
+      clearInterval(nodeTimer);
+      nodeTimer = null;
+    }
     if (currentRosout) {
       currentRosout.unsubscribe();
       currentRosout = null;
