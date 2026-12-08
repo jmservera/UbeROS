@@ -58,6 +58,8 @@ cleanup() {
     # 비대화형 background job 으로 기동된 경우 SIGINT 는 상속된 무시 상태일 수 있어
     # TERM 을 쓴다 (rosbag2/rclcpp/gz 모두 TERM 을 처리한다).
     pkill -TERM -f "/ros_ws/install/uberos_slam_tools/lib/uberos_slam_tools/" 2>/dev/null || true
+    # ros2 run 래퍼의 자식(실제 노드 바이너리)은 별도 경로라 함께 정리한다.
+    pkill -TERM -f "/opt/ros/.*/lib/foxglove_bridge/foxglove_bridge" 2>/dev/null || true
     for p in "${PIDS[@]:-}"; do
         [ -n "$p" ] || continue
         kill -TERM "$p" 2>/dev/null || true
