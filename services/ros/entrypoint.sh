@@ -15,6 +15,16 @@ if [ -f /ros_ws/install/setup.bash ]; then
 fi
 set -u
 
+# 물리 로봇 연동(선택): UBEROS_DISCOVERY_SERVER_HOST 가 설정되면 active DDS 프로필의
+# discovery server 주소를 그 호스트로 바꾼 사본을 사용한다. 로봇이 접근 가능한
+# discovery server(로봇 또는 공용 호스트)를 가리키게 하기 위함이다. /etc/ros 는
+# 읽기 전용일 수 있어 /tmp 에 쓴다. 미설정 시 기본 프로필을 그대로 쓴다.
+if [ -n "${UBEROS_DISCOVERY_SERVER_HOST:-}" ] && [ -f /etc/ros/dds_discovery_active.xml ]; then
+  sed "s|<address>discovery-server</address>|<address>${UBEROS_DISCOVERY_SERVER_HOST}</address>|" \
+    /etc/ros/dds_discovery_active.xml > /tmp/dds_discovery_active.xml
+  export FASTDDS_DEFAULT_PROFILES_FILE=/tmp/dds_discovery_active.xml
+fi
+
 # ttyd serves a writable bash PTY per WebSocket connection on :7681.
 # Each terminal runs inside a named tmux session (via uberos-term) so a
 # reconnect — popping the panel into its own window, docking it elsewhere, or
