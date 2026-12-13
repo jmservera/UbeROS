@@ -10,8 +10,9 @@ mkdir -p /etc/nginx/uberos
 
 if [ "$auth" = "basic" ]; then
   if [ ! -s /etc/nginx/auth/.htpasswd ]; then
-    echo "uberos-auth: UBEROS_AUTH=basic but /etc/nginx/auth/.htpasswd is missing or empty." >&2
-    echo "uberos-auth: generate one with 'htpasswd -c config/nginx/.htpasswd <user>'." >&2
+    echo "uberos-auth: refusing to start: UBEROS_AUTH=basic but /etc/nginx/auth/.htpasswd is missing or empty." >&2
+    echo "uberos-auth: generate one with 'htpasswd -c config/nginx/.htpasswd <user>' (install.sh creates it automatically when missing), or set UBEROS_AUTH=off only for a disposable localhost-only session." >&2
+    exit 1
   fi
   cat > /etc/nginx/uberos/auth.conf <<'EOF'
 auth_basic           "UbeROS";

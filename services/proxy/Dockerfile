@@ -21,5 +21,8 @@ RUN chmod +x /docker-entrypoint.d/40-uberos-auth.sh
 # Editing this file locally therefore needs `docker compose build proxy`.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Default: auth disabled (localhost Init). Override with UBEROS_AUTH=basic.
-ENV UBEROS_AUTH=off
+# Secure by default: basic auth is on unless explicitly opted out with
+# UBEROS_AUTH=off (disposable localhost-only sessions). install.sh
+# provisions config/nginx/.htpasswd; the proxy refuses to start when
+# basic is on but that file is missing.
+ENV UBEROS_AUTH=basic
