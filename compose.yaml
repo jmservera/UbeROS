@@ -91,6 +91,11 @@ services:
       - web_net
     stop_grace_period: 30s
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${UBEROS_ROS_CPUS:-4.0}"
+          memory: "${UBEROS_ROS_MEM:-6g}"
     # rosbridge (9090) and ttyd (7681) are intentionally NOT published to the host.
     # They are reachable only through the proxy (INV-04, WP-13 security baseline).
     # Use 127.0.0.1: `localhost` also resolves to ::1 (see /etc/hosts) but
@@ -146,6 +151,14 @@ services:
       - web_net
     stop_grace_period: 60s
     restart: unless-stopped
+    # Resource limits (lab/shared-host deployments): an idle `gz sim`
+    # was observed holding ~0.75 core indefinitely; cap the simulator so
+    # one user's stack cannot starve the host. Override via .env.
+    deploy:
+      resources:
+        limits:
+          cpus: "${UBEROS_GAZEBO_CPUS:-2.0}"
+          memory: "${UBEROS_GAZEBO_MEM:-4g}"
     # Verify the sim server is running AND the scene-state WebSocket accepts TCP
     # connections on 9002. A UDP/GL probe is unnecessary — the web view needs no
     # display. Uses bash /dev/tcp (no curl dependency in the Gazebo image).
@@ -183,6 +196,11 @@ services:
       - web_net
     stop_grace_period: 30s
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${UBEROS_TURTLESIM_CPUS:-1.5}"
+          memory: "${UBEROS_TURTLESIM_MEM:-2g}"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:6080/ >/dev/null || exit 1"]
       interval: 10s
