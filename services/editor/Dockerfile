@@ -1,7 +1,8 @@
 # UbeROS code editor container (code-server).
 # Serves a browser VS Code experience bound to the shared ROS workspace so
 # edits are immediately visible to the ROS build toolchain (F-15, S6). See WP-7.
-FROM codercom/code-server:4.129.0
+# Pinned by digest (ADR-012).
+FROM codercom/code-server:4.129.0@sha256:49d5e176224523b0c924ee35b05c51e9a87f9c170f650ee0f7da05a4581a79ff
 
 # OCI provenance labels. UBEROS_VERSION defaults to `dev` for local builds and
 # is overridden at release time (FR-A5). See docs/VERSIONING.md.

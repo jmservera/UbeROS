@@ -2,7 +2,8 @@
 # Mounts the Docker socket to restart individual services (BR-007). Kept tiny
 # and dependency-free: it talks to the Docker Engine API over the unix socket
 # using only the Node standard library.
-FROM node:20-alpine
+# Pinned by digest (ADR-012); bump deliberately, not on rebuild.
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
 
 # OCI provenance labels. UBEROS_VERSION defaults to `dev` for local builds and
 # is overridden at release time (FR-A5). See docs/VERSIONING.md.

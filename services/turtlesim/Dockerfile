@@ -10,7 +10,12 @@
 # discovery server (no multicast), so it must carry the same DDS profile as the
 # ros/simulator services.
 ARG ROS_DISTRO=kilted
-FROM ros:${ROS_DISTRO}-ros-base
+# Pinned by digest (ADR-012). ROS_DISTRO must match the REF's distro:
+# switching ROS_DISTRO in .env also requires setting ROS_IMAGE_REF to
+# the matching pinned ref (see .env.example). A mismatch fails the
+# build loudly at the ros-${ROS_DISTRO}-* apt layer, by design.
+ARG ROS_IMAGE_REF=ros:kilted-ros-base@sha256:25f70fee3c39a09385cdd25d9007ec14445609f943a73cf72b95000fbb7325f1
+FROM ${ROS_IMAGE_REF}
 
 # ROS_DISTRO is not automatically re-exposed after FROM; redeclare it.
 ARG ROS_DISTRO

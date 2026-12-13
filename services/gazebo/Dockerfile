@@ -13,7 +13,11 @@
 # includes gz-launch; switch GZ_RELEASE in .env with no other edits.
 ARG GZ_RELEASE=ionic
 ARG ROS_DISTRO=kilted
-FROM ghcr.io/openrobotics/gazebo:${GZ_RELEASE}-full
+# Pinned by digest (ADR-012). GZ_IMAGE_REF must match GZ_RELEASE;
+# switching GZ_RELEASE in .env also requires the matching pinned ref
+# (see .env.example).
+ARG GZ_IMAGE_REF=ghcr.io/openrobotics/gazebo:ionic-full@sha256:4348352517a94f9ea8588eaee03d5c04f06edfd2ef2a32b4e5b55b756ec4b1a7
+FROM ${GZ_IMAGE_REF}
 
 # Hadolint DL4006: RUN commands in this file use pipes, so execute RUN with
 # bash + pipefail to propagate errors from all pipeline segments.
