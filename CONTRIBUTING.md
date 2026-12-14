@@ -34,8 +34,9 @@ docker compose logs -f <service>
 - **Distro pairs are coupled.** Change `ROS_DISTRO`/`GZ_RELEASE` only to a
   validated pair, or teach CI the new pair in the same PR
   (see `.env.example` for the distro-pair defaults).
-- **No secrets, ever.** `.env` and `.env.*` backups are gitignored; templates
-  (`.env.example`, `.env.template`) must never contain real credentials.
+- **No secrets, ever.** `.env` is gitignored, but `.env.*` backups are not;
+  never commit them. Templates (`.env.example`, `.env.template`) must never
+  contain real credentials.
 - **Shell scripts** under `scripts/` and `services/` should stay
   `bash -u`-safe and fail loudly: quote variables, avoid `$VAR` surprises in
   non-interactive shells, and prefer explicit paths over `cd` assumptions.
