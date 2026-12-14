@@ -32,7 +32,7 @@ import { dirname } from 'node:path';
 import { installedSimulators } from './simulators.js';
 
 const DOCKER_SOCKET = process.env.DOCKER_SOCKET || '/var/run/docker.sock';
-const DOCKER_API = process.env.DOCKER_API_VERSION || 'v1.43';
+const DOCKER_API = process.env.DOCKER_API_VERSION || 'v1.44';
 const PROJECT = process.env.UBEROS_PROJECT || 'uberos';
 const PORT = Number(process.env.CONTROL_PORT || 9000);
 const AUTH = (process.env.UBEROS_AUTH || 'off').toLowerCase();
