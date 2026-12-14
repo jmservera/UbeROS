@@ -27,6 +27,9 @@ workspace/build/
 workspace/install/
 workspace/log/
 .env
+.env.*
+!.env.example
+!.env.template
 build*.log
 
 # UbeROS: generated release compose (produced by scripts/gen-compose-release.sh
