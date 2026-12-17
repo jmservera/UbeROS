@@ -57,6 +57,7 @@ OPT_PORT=""
 OPT_GPU=""
 OPT_WORKSPACE_REPO=""
 OPT_LEARNING_PACKAGES=""
+OPT_DOCKER_SOCKET=""
 
 ENV_WORKSPACE="${UBEROS_WORKSPACE:-}"
 ENV_LEARNING_PACKAGES="${UBEROS_LEARNING_PACKAGES:-}"
@@ -107,7 +108,7 @@ Options:
 
 Config file keys (all optional):
   UBEROS_WORKSPACE, UBEROS_WORKSPACE_REPO, UBEROS_PORT, UBEROS_GPU,
-  UBEROS_LEARNING_PACKAGES, UBEROS_MIGRATE
+  UBEROS_LEARNING_PACKAGES, UBEROS_MIGRATE, UBEROS_DOCKER_SOCKET
 
 Answer precedence (highest first):
   command line, --config file, environment (UBEROS_*), existing .env, defaults.
@@ -148,6 +149,76 @@ compose() {
   else
     die "docker compose is required but was not found on PATH"
   fi
+}
+
+# Bind sources live on the daemon host. Desktop's client socket is not the
+# socket inside its VM; only native rootless Docker shares its Unix endpoint.
+configure_docker_socket() {
+  _socket="${OPT_DOCKER_SOCKET:-${UBEROS_DOCKER_SOCKET:-$(env_value UBEROS_DOCKER_SOCKET)}}"
+  if [ -z "${_socket}" ] && [ -z "${DRY_RUN}" ]; then
+    _security="$(docker info --format '{{json .SecurityOptions}}')" \
+      || die "cannot query Docker; check the active context and daemon"
+    case "${_security}" in
+      *'"name=rootless"'*)
+        if [ -n "${DOCKER_CONTEXT:-}" ]; then
+          _endpoint="$(docker context inspect "${DOCKER_CONTEXT}" --format '{{.Endpoints.docker.Host}}')" \
+            || die "cannot inspect Docker context ${DOCKER_CONTEXT}"
+        elif [ -n "${DOCKER_HOST:-}" ]; then
+          _endpoint="${DOCKER_HOST}"
+        else
+          _endpoint="$(docker context inspect --format '{{.Endpoints.docker.Host}}')" \
+            || die "cannot inspect the active Docker context"
+        fi
+        case "${_endpoint}" in
+          unix:///*) _socket="${_endpoint#unix://}" ;;
+          *) die "remote rootless Docker requires UBEROS_DOCKER_SOCKET set to an absolute socket path on the daemon host" ;;
+        esac
+        ;;
+      *) _socket="/var/run/docker.sock" ;;
+    esac
+  fi
+  if [ -n "${_socket}" ]; then
+    case "${_socket}" in
+      /*) ;;
+      *) die "UBEROS_DOCKER_SOCKET must be an absolute socket path on the daemon host" ;;
+    esac
+    set_env_value UBEROS_DOCKER_SOCKET "${_socket}"
+    # Ensure Compose uses the same selection even when the variable was exported.
+    UBEROS_DOCKER_SOCKET="${_socket}"
+    export UBEROS_DOCKER_SOCKET
+    log "Control Docker socket (daemon host): ${_socket}"
+  fi
+}
+
+# Run with the control image's actual user and mount before starting the stack.
+verify_docker_socket() {
+  _daemon_id="$(docker info --format '{{.ID}}')" \
+    || die "cannot query the active Docker daemon"
+  [ -n "${_daemon_id}" ] || die "Docker returned an empty daemon ID"
+  log "Verifying control access to the active Docker daemon..."
+  compose "$@" run --rm --no-deps -T control node -e '
+    const http = require("node:http");
+    const req = http.get({ socketPath: "/var/run/docker.sock", path: "/info" }, res => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { body += chunk; });
+      res.on("error", fail);
+      res.on("end", () => {
+        try {
+          if (res.statusCode !== 200) throw new Error(`Docker returned HTTP ${res.statusCode}`);
+          if (JSON.parse(body).ID !== process.argv[1]) throw new Error("mounted socket reaches a different Docker daemon");
+          console.log("Control Docker socket verified.");
+        } catch (err) { fail(err); }
+      });
+    });
+    function fail(err) {
+      console.error(`Control Docker socket: ${err.message}`);
+      process.exitCode = 1;
+    }
+    req.on("error", fail);
+    req.setTimeout(5000, () => req.destroy(new Error("Docker socket request timed out")));
+  ' "${_daemon_id}" \
+    || die "control cannot access the active Docker daemon; set UBEROS_DOCKER_SOCKET to its daemon-host Unix socket path and retry (do not chmod 666)"
 }
 
 # Verify every file recorded by the release pipeline before Docker can consume
@@ -390,6 +461,7 @@ load_config() {
       UBEROS_LEARNING_PACKAGES)
         [ -n "${OPT_LEARNING_PACKAGES}" ] || OPT_LEARNING_PACKAGES="${_val}"
         ;;
+      UBEROS_DOCKER_SOCKET) OPT_DOCKER_SOCKET="${_val}" ;;
       UBEROS_MIGRATE)        [ -n "${MIGRATE}" ]            || MIGRATE="${_val}" ;;
       *) die "unknown key '${_key}' in ${_file} line ${_lineno}" ;;
     esac
@@ -487,6 +559,7 @@ write_env() {
   else
     set_env_value UBEROS_SIMULATORS "gazebo"
   fi
+  configure_docker_socket
 }
 
 # --- Workspace provisioning (FR-F2, FR-F3, FR-F4) ----------------------------
@@ -669,6 +742,7 @@ install_local() {
   # Intentional splitting: Compose emits one validated service id per line.
   # shellcheck disable=SC2086
   ( cd "${ROOT_DIR}" && compose "$@" build ${_services} )
+  ( cd "${ROOT_DIR}" && verify_docker_socket "$@" )
   log "Starting the UbeROS stack..."
   # shellcheck disable=SC2086
   ( cd "${ROOT_DIR}" && compose "$@" up -d ${_services} )
@@ -706,6 +780,7 @@ install_release() {
   # Intentional splitting: Compose emits one validated service id per line.
   # shellcheck disable=SC2086
   ( cd "${ROOT_DIR}" && compose "$@" pull ${_services} )
+  ( cd "${ROOT_DIR}" && verify_docker_socket "$@" )
   log "Starting the UbeROS stack..."
   # shellcheck disable=SC2086
   ( cd "${ROOT_DIR}" && compose "$@" up -d ${_services} )
