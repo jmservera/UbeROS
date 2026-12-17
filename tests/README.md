@@ -80,6 +80,7 @@ CI acceptance slice rationale:
 | S8 | Optional auth toggles; health stays open | `/healthz` always 200; `/control/config` reports auth mode; `/logout` challenges (BR-008/010) | `acceptance/s8-auth-toggle.spec.js` |
 | S9 | Individual service reset | Restart one allowlisted service to healthy; others keep running; non-allowlisted rejected (BR-007) | `acceptance/s9-service-reset.spec.js` |
 | S10 | Simulator menu + lifecycle | `GET /control/simulators` lists gazebo+turtlesim with state; the SPA "Simulators" menu renders them; a stop→launch cycle transitions state (Themes A/B) | `acceptance/s10-simulator-menu.spec.js` |
+| S11 | ROS simulator discovery and data | Turtle topics are visible, velocity commands move the turtle, and Gazebo publishes `/clock` to ROS when running | `acceptance/s11-theme-c-turtlesim.spec.js` |
 
 S4 validates Theme F gzweb scene-state delivery through `/gzweb/` and `/gzweb/ws/`.
 S4a exercises the gzweb scene-state path (Theme F: headless `gz sim -s` +

@@ -60,7 +60,6 @@ RUN set -eux; \
 RUN mkdir -p /ros_ws/src
 WORKDIR /ros_ws
 
-COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
 COPY entrypoint.sh /entrypoint.sh
 COPY tmux.conf /root/.tmux.conf
 COPY uberos-term.sh /usr/local/bin/uberos-term
@@ -68,7 +67,6 @@ RUN chmod +x /entrypoint.sh /usr/local/bin/uberos-term
 
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
 
 # rosbridge WebSocket and ttyd. Exposed for inter-container use only; the proxy
 # is the sole ingress and these ports must never be host-published.

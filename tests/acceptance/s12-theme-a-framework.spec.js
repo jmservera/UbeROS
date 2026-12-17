@@ -12,7 +12,7 @@ async function getSimulators(request) {
 }
 
 function rosShell(command) {
-  return `export ROS_DOMAIN_ID=${process.env.ROS_DOMAIN_ID || '42'} && export ROS_DISCOVERY_SERVER=${process.env.ROS_DISCOVERY_SERVER || 'discovery-server:11811'} && source /opt/ros/${process.env.ROS_DISTRO || 'kilted'}/setup.bash && ${command}`;
+  return `source /opt/ros/"$ROS_DISTRO"/setup.bash && ${command}`;
 }
 
 function rosNodeList() {

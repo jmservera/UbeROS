@@ -121,7 +121,12 @@ stack and can be stopped/relaunched from the menu.
 | **Turtlesim** | noVNC (Xvfb + x11vnc GUI window) | Native ROS 2 node (`/turtle1/cmd_vel`, `/turtle1/pose`) |
 
 All simulators join the shared `ROS_DOMAIN_ID` through the Fast DDS discovery
-server (no multicast).
+server (no multicast). Fast DDS resolves the Compose hostname through
+`ROS_DISCOVERY_SERVER`; the ROS service uses `ROS_SUPER_CLIENT=TRUE` for full
+graph introspection. These settings apply to the default Fast DDS middleware.
+If the discovery server restarts, existing clients may need restarting to
+rejoin; recreate Turtlesim with `docker compose up -d --no-deps --force-recreate turtlesim`
+if its display does not recover. Include any Compose overlay flags in that command.
 
 ### Simulator selection
 

@@ -1,14 +1,13 @@
 // S11 - Theme C deterministic turtlesim evidence.
-// Verifies the turtlesim noVNC route, ROS topic visibility, and a command-path
-// drivability signal using ROS CLI checks from the ros service container.
+// Verifies the noVNC route, ROS topic visibility, and actual command delivery
+// and pose changes from the ros service container.
 import { test, expect } from '@playwright/test';
-import { execInService, getSimulators } from '../helpers/stack.js';
+import { execFileSync } from 'node:child_process';
+import { execInService, getSimulators, REPO_ROOT } from '../helpers/stack.js';
 
-// Branch policy for FR-C3 in this closure: deterministic readiness is proven by
-// noVNC route reachability + turtlesim node graph visibility + ROS baseline topics.
 const FR_C3_SIGNAL_POLICY = Object.freeze({
   requiredNode: '/turtlesim',
-  requiredTopics: ['/parameter_events', '/rosout'],
+  requiredTopics: ['/turtle1/cmd_vel', '/turtle1/pose'],
 });
 
 async function ensureTurtlesimRunning(request) {
@@ -38,7 +37,7 @@ function assertFrC3DeterministicSignal() {
 
 function rosTopicList() {
   try {
-    return execInService('ros', `bash -lc '${rosShell("ros2 topic list --no-daemon")}'`)
+    return execInService('ros', `bash -lc '${rosShell("ros2 topic list --no-daemon --spin-time 5")}'`)
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
@@ -59,10 +58,23 @@ function rosNodeList() {
 }
 
 function rosShell(command) {
-  return `export ROS_DOMAIN_ID=${process.env.ROS_DOMAIN_ID || '42'} && export ROS_DISCOVERY_SERVER=${process.env.ROS_DISCOVERY_SERVER || 'discovery-server:11811'} && source /opt/ros/${process.env.ROS_DISTRO || 'kilted'}/setup.bash && ${command}`;
+  return `source /opt/ros/"$ROS_DISTRO"/setup.bash && ${command}`;
 }
 
 test.describe('S11 - Theme C turtlesim deterministic evidence', () => {
+  test('Fast DDS starts without invalid IPv4 locator errors', async ({ request }) => {
+    const simulators = await getSimulators(request);
+    const services = ['ros', ...simulators.filter((sim) => sim.state === 'running').map((sim) => sim.service)];
+    for (const service of services) {
+      const options = { cwd: REPO_ROOT, encoding: 'utf8' };
+      const id = execFileSync('docker', ['compose', 'ps', '-q', service], options).trim();
+      expect(id, `${service} container exists`).not.toBe('');
+      const started = execFileSync('docker', ['inspect', '--format', '{{.State.StartedAt}}', id], options).trim();
+      const logs = execFileSync('docker', ['compose', 'logs', '--no-color', '--since', started, service], options);
+      expect(logs, `${service} DDS logs`).not.toMatch(/IP_LOCATOR Error.*Expected X\.X\.X\.X/);
+    }
+  });
+
   test('FR-C2/FR-C3: noVNC route is reachable and turtlesim node joins ROS graph', async ({ request }) => {
     test.setTimeout(180_000);
     await ensureTurtlesimRunning(request);
@@ -80,16 +92,38 @@ test.describe('S11 - Theme C turtlesim deterministic evidence', () => {
     await ensureTurtlesimRunning(request);
     assertFrC3DeterministicSignal();
 
+    execInService('ros', `bash -lc '${rosShell("timeout 30s ros2 service call /reset std_srvs/srv/Empty \"{}\"")}'`);
+    const readX = () => {
+      const pose = execInService('ros', `bash -lc '${rosShell("timeout 25s ros2 topic echo --no-daemon --spin-time 5 --once /turtle1/pose")}'`);
+      const match = pose.match(/^x: ([\d.]+)/m);
+      expect(match).not.toBeNull();
+      return Number(match[1]);
+    };
+    const before = readX();
     const publishOutput = execInService(
       'ros',
-      `bash -lc '${rosShell("ros2 topic pub --once /turtle1/cmd_vel geometry_msgs/msg/Twist \"{linear: {x: 2.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}\"")}'`
+      `bash -lc '${rosShell("timeout 35s ros2 topic pub --times 5 -r 5 --wait-matching-subscriptions 1 --max-wait-time-secs 20 /turtle1/cmd_vel geometry_msgs/msg/Twist \"{linear: {x: 2.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}\"")}'`
     );
-    expect(publishOutput).toContain('publishing #1:');
+    expect(publishOutput).toContain('publishing #5:');
+    expect(readX()).toBeGreaterThan(before + 0.1);
 
     await expect
       .poll(async () => (await request.get('/sim/turtlesim/novnc/')).status(), {
         timeout: 30_000,
       })
       .toBe(200);
+  });
+
+  test('FR-E3: Gazebo clock reaches the ROS service through discovery', async ({ request }) => {
+    test.setTimeout(120_000);
+    const gazebo = (await getSimulators(request)).find((sim) => sim.id === 'gazebo');
+    test.skip(!gazebo, 'Gazebo is not installed');
+    expect(gazebo.state, 'installed Gazebo must be running to test its clock').toBe('running');
+
+    const clock = execInService(
+      'ros',
+      `bash -lc '${rosShell("timeout 30s ros2 topic echo --no-daemon --spin-time 5 --once --qos-reliability best_effort /clock rosgraph_msgs/msg/Clock")}'`
+    );
+    expect(clock).toMatch(/clock:\s*\n\s*sec: \d+/);
   });
 });
