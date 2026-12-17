@@ -2,7 +2,7 @@
 title: ÜbeROS
 description: Browser-accessible ROS development and simulation environment running on Docker Compose.
 author: UbeROS Team
-ms.date: 2026-07-29
+ms.date: 2026-12-18
 ms.topic: overview
 ---
 
@@ -127,6 +127,26 @@ graph introspection. These settings apply to the default Fast DDS middleware.
 If the discovery server restarts, existing clients may need restarting to
 rejoin; recreate Turtlesim with `docker compose up -d --no-deps --force-recreate turtlesim`
 if its display does not recover. Include any Compose overlay flags in that command.
+
+### Upgrading DDS discovery
+
+The `ros`, `gazebo`, and `turtlesim` images no longer include
+`/etc/ros/dds_discovery.xml` or set `FASTDDS_DEFAULT_PROFILES_FILE`. The
+corresponding `services/*/config/dds_discovery.xml` source files were also
+removed.
+
+- **Standard Compose:** Use matching updated images and Compose configuration.
+  For a source install, rebuild and recreate the services with
+  `docker compose up -d --build`, including any Compose overlay flags. For a
+  release install, use the matching updated release bundle.
+- **Custom profiles or overrides:** Remove references to the deleted profile
+  path, or supply your own profile at a path you configure. Check how that
+  profile interacts with `ROS_DISCOVERY_SERVER` before combining them.
+- **Standalone images:** Compose does not supply these settings when an image
+  is run outside the stack. Set `ROS_DISCOVERY_SERVER` to a reachable
+  `host:port` and use the same `ROS_DOMAIN_ID` as the other participants. Set
+  `ROS_SUPER_CLIENT=TRUE` when full graph introspection is needed. Without a
+  discovery server or custom profile, Fast DDS uses its default discovery.
 
 ### Simulator selection
 
