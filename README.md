@@ -307,8 +307,12 @@ reports for Apple-silicon support are especially appreciated.
 - PRD (init): [docs/prds/001-uberos-init.md](docs/prds/001-uberos-init.md)
 - Simulation & Visualization: [BRD](docs/brds/003-uberos-simulation-visualization-brd.md) · [PRD](docs/prds/003-uberos-simulation-visualization.md)
 - Decisions: [docs/decisions/](docs/decisions/)
+- Operations (WSL2, multiple ROS2 environments, domain/resource/authentication rules): [English](docs/operations/wsl2-multi-ros-operations.en.md)
 - Operations (WSL2, 다중 ROS2·도메인·자원·인증 규칙): [docs/operations/wsl2-multi-ros-operations.md](docs/operations/wsl2-multi-ros-operations.md)
+- Physical robot DDS (discovery server and unicast configuration): [English](docs/operations/physical-robot.en.md)
 - Physical robot DDS (discovery server·unicast 구성): [docs/operations/physical-robot.md](docs/operations/physical-robot.md)
+- SLAM Lab user guide: [English](docs/guides/slam-lab-user-guide.en.html) · [Korean](docs/guides/slam-lab-user-guide.html)
+- Beginner project tutorial: [English](docs/guides/beginner-project-tutorial.en.html) · [Korean](docs/guides/beginner-project-tutorial.html)
 
 > **Note:** The primary ROS distribution (Kilted) passed SPIKE-A image and
 > package verification. See [ADR-001](docs/decisions/ADR-001-ros-distro.md).

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""tum.py 단위 테스트 (ROS 불필요).
+"""Unit tests for tum.py (no ROS required).
+tum.py 단위 테스트 (ROS 불필요).
 
+Run: python3 test/test_tum.py
 실행: python3 test/test_tum.py
 """
 import math
@@ -18,8 +20,8 @@ def check(name, ok):
 def main():
     line = tum.format_line(1.5, 1.0, -2.0, 0.0, 0.0, 0.0, 0.0, 1.0)
     fields = line.split()
-    check('tum: 8필드 + 개행', len(fields) == 8 and line.endswith('\n'))
-    check('tum: 값 포맷(6자리 고정)',
+    check('tum: 8 fields + newline / tum: 8필드 + 개행', len(fields) == 8 and line.endswith('\n'))
+    check('tum: value format (6 decimal places) / tum: 값 포맷(6자리 고정)',
           fields[0] == '1.500000' and fields[2] == '-2.000000'
           and fields[7] == '1.000000')
     check('tum: stamp_seconds',

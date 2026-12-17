@@ -92,6 +92,7 @@ jobs:
           acceptance/s7-system-menu.spec.js
           acceptance/s9-service-reset.spec.js
           acceptance/s15-slam-lab.spec.js
+          acceptance/s15-slam-lab-localization.spec.js
 
       # Remaining browser-only coverage stays out of CI for now:
       # S6 exercises editor file persistence and S8 covers auth toggle modes.

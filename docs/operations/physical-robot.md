@@ -1,5 +1,7 @@
 # 물리 로봇 DDS 연결
 
+[English](physical-robot.en.md) | [한국어](physical-robot.md)
+
 ## 요약
 
 WSL2는 Windows NAT(이 PC 기준 `172.25.x.x`) 뒤에 있어 **DDS 멀티캐스트 발견이 로봇과
@@ -54,8 +56,10 @@ docker run -d --name dds-discovery -p 11811:11811/udp \
 `.env`에 서버 주소를 넣고 ROS 컨테이너를 재생성한다:
 
 ```bash
+# Example: the robot's Tailscale address
 # 예: 로봇의 Tailscale 주소
 UBEROS_DISCOVERY_SERVER_HOST=100.x.y.z
+# Or a local LAN address
 # 또는 로컬 LAN 주소
 # UBEROS_DISCOVERY_SERVER_HOST=192.168.0.20
 ```
@@ -106,6 +110,7 @@ docker compose -f compose.yaml -f compose.override.wsl.yaml up -d ros
 export ROS_DOMAIN_ID=42
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 export FASTDDS_DEFAULT_PROFILES_FILE=$PWD/robot_discovery.xml
+# Then ros2 launch ...
 # 이후 ros2 launch ...
 ```
 
@@ -115,14 +120,22 @@ Fast DDS 3.x(예: Kilted) 로봇은 `<locator>` 형식의
 ### 5. 확인
 
 ```bash
+# In the WSL/ROS container
 # WSL/ROS 컨테이너에서
+# Robot nodes should be visible
 ros2 node list                 # 로봇 노드가 보여야 함
 ros2 topic list
+# Robot lidar
 ros2 topic echo /scan --once   # 로봇 라이다
 ros2 topic echo /odom --once
 ```
 
 브라우저의 ROS Status 패널에도 노드 수가 표시된다.
+
+> **Language options:** CLI/API diagnostics include both English and Korean.
+> For SLAM experiments, the native SLAM Lab panel and standalone `/experiment/`
+> web page offer English/Korean selectors. The initial language follows your
+> browser locale; an explicit choice is saved when browser storage is available.
 
 ## 트러블슈팅
 

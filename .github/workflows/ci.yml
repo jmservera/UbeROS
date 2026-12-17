@@ -122,6 +122,9 @@ jobs:
         # ROS): 404/409/413/400 contracts, duration clamp and status shape.
         run: python3 services/experiment/test_server.py
 
+      - name: Test SLAM Lab language selection
+        run: node --test tests/helpers/slam-lab-i18n.test.js
+
   # ── Job 2: Build gate — validate compose config + build all images ─────
   # This is the lightweight "build" half of "lint + build for any PR". It does
   # NOT start the stack or run live tests — that is ci-integration.yml's job.

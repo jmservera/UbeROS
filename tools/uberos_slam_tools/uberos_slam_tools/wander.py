@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""장애물 회피 주행 노드 (SLAM 실험용).
+"""Obstacle-avoidance driving node for SLAM experiments.
+장애물 회피 주행 노드 (SLAM 실험용).
 
 Ported from remrob-slam-lab (MIT): scripts/wander.py
+Publish /cmd_vel while avoiding obstacles using the minimum front distance on /scan.
+The goal is autonomous movement to expand the map during SLAM experiments.
+Seed-based randomness makes runs reproducible.
 /scan 전방 최소 거리로 회피하며 /cmd_vel 을 발행한다. SLAM 실험에서 로봇을
 스스로 움직여 지도를 넓히는 것이 목적이다. 시드 기반이라 재현 가능하다.
 """
@@ -31,6 +35,7 @@ class Wander(Node):
         self.create_subscription(LaserScan, '/scan', self.on_scan, 10)
         self.create_timer(0.1, self.on_timer)
         self.front = float('inf')
+        # Front-sector half-angle [rad].
         self.sector = 0.6  # 전방 반각 [rad]
         self.turn = 0.0
         self.bias = 0.0
@@ -63,8 +68,10 @@ def main():
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # Publishing can fail if SIGINT has already shut down the context.
         # SIGINT 로 컨텍스트가 이미 종료된 경우 publish 가 실패할 수 있다.
         try:
+            # Stop.
             node.pub.publish(Twist())  # 정지
         except Exception:  # noqa: BLE001
             pass

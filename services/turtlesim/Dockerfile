@@ -43,6 +43,7 @@ RUN apt-get update \
 # so noVNC shows the canvas instead of a stray window on a black desktop.
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
 COPY config/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_fastdds2.xml
+# Fast DDS 3.x (Kilted+) and 2.x (Jazzy) use different discoveryServersList syntax.
 # Fast DDS 3.x(Kilted+)와 2.x(Jazzy)는 discoveryServersList 문법이 다르다.
 RUN if [ "${ROS_DISTRO}" = "jazzy" ]; then \
         cp /etc/ros/dds_discovery_fastdds2.xml /etc/ros/dds_discovery_active.xml; \

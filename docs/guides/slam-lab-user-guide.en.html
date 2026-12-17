@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UbeROS SLAM Lab User Guide</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 1.2rem 4rem;
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+    background: #0f1115; color: #d7dde5; line-height: 1.65;
+  }
+  header.hero {
+    max-width: 980px; margin: 0 auto; padding: 3rem 0 1rem;
+    border-bottom: 1px solid #232a35;
+  }
+  header.hero h1 { margin: 0 0 .4rem; font-size: 2.1rem; color: #f2f6fb; }
+  header.hero p { margin: 0; color: #8b97a8; }
+  main { max-width: 980px; margin: 0 auto; }
+  section { padding-top: 2.2rem; }
+  h2 { font-size: 1.45rem; color: #f2f6fb; border-left: 4px solid #4f9cf9; padding-left: .6rem; }
+  h3 { font-size: 1.12rem; color: #cfe2ff; margin-top: 1.8rem; }
+  a { color: #6fb3ff; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .94rem; }
+  th, td { border: 1px solid #263042; padding: .45rem .65rem; text-align: left; vertical-align: top; }
+  th { background: #161c26; color: #cfe2ff; }
+  tr:nth-child(even) td { background: #121721; }
+  code { background: #1a212d; border: 1px solid #263042; border-radius: 4px; padding: 0 .3rem; font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
+  pre {
+    background: #0a0d12; border: 1px solid #263042; border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; font-size: .9rem;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .callout { border-left: 4px solid #4f9cf9; background: #131a24; padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; }
+  .callout.warn { border-color: #f0b429; }
+  .callout.danger { border-color: #e5534b; }
+  .callout strong { color: #f2f6fb; }
+  nav.toc { background: #131822; border: 1px solid #232a35; border-radius: 10px; padding: 1rem 1.4rem; margin-top: 1.6rem; }
+  nav.toc ol { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  .badge { display: inline-block; font-size: .78rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid #2f3b4f; color: #9fb3cc; }
+  .ok { color: #57d38c; } .warn { color: #f0b429; } .err { color: #ff7b72; }
+  footer { max-width: 980px; margin: 3rem auto 0; padding-top: 1.2rem; border-top: 1px solid #232a35; color: #7d899a; font-size: .9rem; }
+  @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav aria-label="Language">
+    <a href="slam-lab-user-guide.en.html" lang="en" hreflang="en" aria-current="page" onclick="this.hash = window.location.hash">English</a> |
+    <a href="slam-lab-user-guide.html" lang="ko" hreflang="ko" onclick="this.hash = window.location.hash">한국어</a>
+  </nav>
+  <h1>UbeROS SLAM Lab User Guide</h1>
+  <p>Run TurtleBot3 · Nav2 · SLAM Toolbox experiments in your browser and evaluate them with metrics · Version 1.0</p>
+</header>
+
+<main>
+
+<nav class="toc" aria-label="Table of contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#quickstart">Quick start</a></li>
+    <li><a href="#panel">SLAM Lab panel</a></li>
+    <li><a href="#api">Experiment API reference</a></li>
+    <li><a href="#artifacts">Reading experiment outputs</a></li>
+    <li><a href="#offline">Offline reevaluation</a></li>
+    <li><a href="#cli">Running directly from the CLI</a></li>
+    <li><a href="#guards">Resource, timeout, and retention guards</a></li>
+    <li><a href="#multi-ros">Operating multiple ROS 2 environments</a></li>
+    <li><a href="#troubleshooting">Troubleshooting</a></li>
+    <li><a href="#checklist">Checklists</a></li>
+    <li><a href="#files">File location summary</a></li>
+    <li><a href="#credits">Attribution and license</a></li>
+  </ol>
+</nav>
+
+<!-- ===================================================================== -->
+<section id="overview">
+<h2>1. Overview</h2>
+<p>
+  <strong>SLAM Lab</strong> is a hands-on environment within UbeROS that starts
+  TurtleBot3 simulation (Gazebo), Nav2, and SLAM Toolbox together, saves the maps,
+  trajectories, and rosbags generated while driving, then quantitatively evaluates
+  them with <strong>ATE/RPE metrics</strong>.
+</p>
+<ul>
+  <li>Start/stop from your browser and immediately view status, metrics, and logs.</li>
+  <li>Experiments run in Gazebo (Harmonic) <strong>inside the ROS container</strong>, separate from the simulator service (Ionic) displayed in the UI.</li>
+  <li>Results persist in a volume, allowing you to <strong>reevaluate the same bag</strong>.</li>
+  <li>By default, guards limit concurrency to 1 experiment, cap runtime, and retain a bounded number of results.</li>
+</ul>
+<div class="callout">
+  <strong>Prerequisite:</strong> the UbeROS stack must be running (<code>docker compose up -d</code>).
+  Open <code>http://localhost:8080</code> in your browser (or the configured <code>UBEROS_PORT</code>).
+</div>
+<div class="callout" lang="en">
+  <strong>Language options:</strong> the native SLAM Lab panel and standalone <code>/experiment/</code> web page offer English/Korean selectors.
+  The initial language follows your browser locale; an explicit choice is saved when browser storage is available.
+  CLI/API diagnostics include both English and Korean.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="components">
+<h2>2. Components</h2>
+<table>
+  <tr><th>Component</th><th>Role</th><th>Location</th></tr>
+  <tr><td>SLAM Lab panel</td><td>Start/stop, status, metrics, and log display</td><td>UbeROS window manager → Panels → SLAM Lab</td></tr>
+  <tr><td>Experiment API</td><td>Experiment process lifecycle management (HTTP, port 9100)</td><td><code>services/experiment/server.py</code> (runs in the ROS container)</td></tr>
+  <tr><td>SLAM toolkit</td><td>Experiment script, evaluators, recorders, and TB3 world</td><td><code>tools/uberos_slam_tools</code> (mounted read-only in the ROS workspace)</td></tr>
+  <tr><td>Gazebo + Nav2 + SLAM Toolbox</td><td>Simulation and map generation</td><td>Installed in the ROS container image</td></tr>
+  <tr><td>Results volume</td><td>Preserves bags, maps, trajectories, and metrics</td><td>Docker volume <code>uberos_experiment-results</code> (<code>/results</code>)</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="quickstart">
+<h2>3. Quick start</h2>
+<ol>
+  <li>Start the UbeROS stack and open <code>http://localhost:8080</code> in your browser.</li>
+  <li>Click <strong>Panels</strong> → <strong>SLAM Lab</strong> in the top menu.</li>
+  <li>Enter the duration in seconds (default 45, allowed 10–600), then press <strong>Start</strong>.</li>
+  <li>When the state becomes <code>running</code>, wait for driving to finish (about 1–2 minutes including startup).</li>
+  <li>On completion, <code>finished</code> appears along with a metrics table containing <code>ate_rmse_m</code> and other values.</li>
+</ol>
+<div class="callout warn">
+  <strong>Tip:</strong> do not run another Gazebo simulator during an experiment. With WSL2's resource limits
+  (default 8GB/4 vCPU), two simultaneous simulations can slow down or cause OOM.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="panel">
+<h2>4. SLAM Lab panel</h2>
+<h3>Layout</h3>
+<table>
+  <tr><th>Element</th><th>Description</th></tr>
+  <tr><td>Duration (seconds)</td><td>Driving/recording time. Automatically clamped to 10–600.</td></tr>
+  <tr><td>Start</td><td>Starts a new experiment. Displays a 409 error if one is already running.</td></tr>
+  <tr><td>Stop</td><td>Sends SIGTERM to the running experiment, allowing cleanup before exit. Returns 409 if none is running.</td></tr>
+  <tr><td>Status line</td><td><code>idle</code> · <code>running</code> · <code>finished</code> + run ID + exit code</td></tr>
+  <tr><td>Metrics table</td><td>Values from the completed experiment's <code>metrics.md</code></td></tr>
+  <tr><td>Log</td><td>Last 60 lines of <code>runner.log</code> for the current/last run</td></tr>
+</table>
+<h3>State meanings</h3>
+<table>
+  <tr><th>State</th><th>Meaning</th></tr>
+  <tr><td><code>idle</code></td><td>No experiment has run yet</td></tr>
+  <tr><td><code>running</code></td><td>Experiment process is alive (<code>elapsed_s</code> is elapsed time)</td></tr>
+  <tr><td><code>finished</code></td><td>Exited. <code>exit_code</code> 0 = success, 130/−15 = stopped or timed out, anything else = failure. If <code>timed_out</code> is true, a guard forcibly terminated it</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="api">
+<h2>5. Experiment API reference</h2>
+<p>All routes are exposed under <code>/experiment/</code> through the single ingress (proxy).</p>
+<table>
+  <tr><th>Method / route</th><th>Description</th><th>Response</th></tr>
+  <tr><td><code>GET /experiment/api/status</code></td><td>Run status + latest metrics</td><td><code>{state, run_id, started_at, duration, elapsed_s, timed_out, exit_code, metrics}</code></td></tr>
+  <tr><td><code>POST /experiment/api/start</code></td><td>Start an experiment. Body: <code>{"duration": 45}</code> (optional, default 45)</td><td><code>{run_id, duration}</code></td></tr>
+  <tr><td><code>POST /experiment/api/stop</code></td><td>Stop the running experiment</td><td><code>{stopping: run_id}</code></td></tr>
+  <tr><td><code>GET /experiment/api/results</code></td><td>Saved runs and metrics</td><td><code>{runs: [{run_id, metrics}]}</code></td></tr>
+  <tr><td><code>GET /experiment/api/log</code></td><td>Log tail for the current/last run</td><td><code>{log}</code></td></tr>
+  <tr><td><code>GET /experiment/healthz</code></td><td>Health check</td><td><code>{"status": "ok"}</code></td></tr>
+</table>
+<h3>Error responses</h3>
+<table>
+  <tr><th>Code</th><th>Situation</th></tr>
+  <tr><td class="warn">409</td><td>Already running / stop when not running / workspace not built / experiment script missing</td></tr>
+  <tr><td class="warn">413</td><td>Request body exceeds 4KB</td></tr>
+  <tr><td class="warn">400</td><td>Invalid JSON</td></tr>
+  <tr><td class="warn">404</td><td>Unknown route</td></tr>
+</table>
+<h3>Examples (bash)</h3>
+<pre><code># Check status
+curl -s http://localhost:8080/experiment/api/status
+
+# Start a 45-second experiment
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"duration":45}' http://localhost:8080/experiment/api/start
+
+# Stop
+curl -s -X POST http://localhost:8080/experiment/api/stop
+
+# List results
+curl -s http://localhost:8080/experiment/api/results</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="artifacts">
+<h2>6. Reading experiment outputs</h2>
+<p>A run's results directory (<code>/results/&lt;run_id&gt;/</code>) contains these files.</p>
+<table>
+  <tr><th>File</th><th>Description</th></tr>
+  <tr><td><code>bag/</code></td><td>MCAP rosbag (<code>/scan /tf /tf_static /odom /map /cmd_vel /clock</code>)</td></tr>
+  <tr><td><code>map.pgm</code>, <code>map.yaml</code></td><td>Occupancy map at the end of the experiment</td></tr>
+  <tr><td><code>est.tum</code></td><td>SLAM-estimated trajectory (map → base_footprint)</td></tr>
+  <tr><td><code>ref.tum</code></td><td>Gazebo DiffDrive odometry (odom → base_footprint)</td></tr>
+  <tr><td><code>gt.tum</code></td><td>Gazebo ground truth (SceneBroadcaster model poses)</td></tr>
+  <tr><td><code>metrics.md</code>, <code>metrics.csv</code></td><td>ATE/RPE evaluation results</td></tr>
+  <tr><td><code>sim.log</code>, <code>bag.log</code>, <code>logger.log</code>, <code>gt.log</code>, <code>wander.log</code></td><td>Logs for each stage</td></tr>
+  <tr><td><code>runner.log</code></td><td>Full execution log captured by the panel/API</td></tr>
+</table>
+<h3>Key metrics</h3>
+<table>
+  <tr><th>Metric</th><th>Meaning</th></tr>
+  <tr><td><code>matched_poses</code></td><td>Number of time-associated estimated/reference pose pairs (max_dt 0.05s)</td></tr>
+  <tr><td><code>ate_rmse_m</code></td><td>Position error RMSE after SE2 Umeyama alignment [m] — <strong>lower is better</strong></td></tr>
+  <tr><td><code>rpe_trans_rmse_m</code></td><td>Relative translation error RMSE over 1-second intervals [m]</td></tr>
+  <tr><td><code>rpe_rot_rmse_deg</code></td><td>Relative rotation error RMSE over 1-second intervals [deg]</td></tr>
+  <tr><td><code>align_theta_deg</code>, <code>align_tx_m</code>, <code>align_ty_m</code></td><td>Alignment transform fitting the estimated trajectory to the reference</td></tr>
+</table>
+<div class="callout">
+  <strong>Measured examples</strong> (TB3 sandbox world, waffle): a 45-second experiment gives ATE ≈ 0.02–0.03 m,
+  RPE ≈ 0.01–0.02 m / 1–3°; a 15-second experiment gives ATE ≈ 0.007 m. Values depend on the driving path and duration.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="offline">
+<h2>7. Offline reevaluation</h2>
+<p>
+  Regenerate maps, trajectories, and metrics from a saved bag alone, without a simulator.
+  This is useful for repeated comparisons using different evaluation parameters on the same data.
+</p>
+<pre><code># Inside the ROS container
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;run_id&gt;/bag \
+  --out /results/&lt;run_id&gt;/offline \
+  --gt  /results/&lt;run_id&gt;/gt.tum        # If omitted, evaluate against odom</code></pre>
+<ul>
+  <li><code>/map</code> → <code>map.pgm/yaml</code> (last map)</li>
+  <li><code>/odom</code> → <code>ref.tum</code></li>
+  <li>Compose <code>/tf</code> (map→base_footprint) → <code>est.tum</code> (10Hz sampling)</li>
+  <li>Change metric parameters with <code>--delta</code> and <code>--max-dt</code></li>
+</ul>
+<p>Validation example: on the same bag, offline <code>est.tum</code> agrees with the runtime trajectory within ATE 0.007 m, while the map has identical dimensions with about 4.8% different pixels.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="cli">
+<h2>8. Running directly from the CLI</h2>
+<p>You can also run directly in a ROS container terminal without the panel/API.</p>
+<pre><code># Enter the ROS container (use the UbeROS Terminal panel, or the command below)
+docker exec -it uberos-ros-1 bash
+
+source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+cd /ros_ws/src/uberos_slam_tools
+OUT=/ros_ws/results/manual-1 bash scripts/slam_experiment.sh 45</code></pre>
+<div class="callout">
+  <strong>Isolation:</strong> the script uses <code>ROS_DOMAIN_ID=77</code> and default multicast discovery
+  to avoid conflicts with the UbeROS stack (domain 42).
+</div>
+<h3>Package tests</h3>
+<pre><code>source /opt/ros/jazzy/setup.bash
+cd /ros_ws && colcon build --symlink-install --packages-select uberos_slam_tools
+source install/setup.bash
+cd src/uberos_slam_tools
+python3 test/test_eval_slam.py
+python3 test/test_eval_slam_edge.py
+python3 test/test_tum.py
+python3 test/test_scan_logic.py
+python3 test/test_gt_logger.py
+python3 test/test_bag_eval.py
+python3 /experiment/test_server.py     # Experiment API error paths</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="guards">
+<h2>9. Resource, timeout, and retention guards</h2>
+<table>
+  <tr><th>Policy</th><th>Behavior</th><th>Setting (default)</th></tr>
+  <tr><td>Concurrency</td><td>Only 1 experiment runs at a time. A second start request returns 409</td><td>Fixed</td></tr>
+  <tr><td>Timeout</td><td>Beyond <code>duration + grace</code>, SIGTERM → SIGKILL after 15 seconds, cleanup of remaining simulator processes, <code>timed_out=true</code></td><td><code>EXPERIMENT_TIMEOUT_GRACE</code> (180)</td></tr>
+  <tr><td>Duration cap</td><td>Clamped to 10–600 seconds</td><td>Fixed</td></tr>
+  <tr><td>Result retention</td><td>Keep only the latest N results; delete older run directories (excluding active runs)</td><td><code>EXPERIMENT_MAX_RESULTS</code> (20)</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="multi-ros">
+<h2>10. Operating multiple ROS 2 environments</h2>
+<p>Besides UbeROS, this PC also has remrob-slam-lab (Docker Desktop) and native ROS 2 Jazzy.</p>
+<h3>ROS domains</h3>
+<table>
+  <tr><th>Domain</th><th>Users</th></tr>
+  <tr><td>42</td><td>UbeROS stack, remrob-slam-lab, physical robot</td></tr>
+  <tr><td>77</td><td>SLAM experiments (default, <code>EXPERIMENT_ROS_DOMAIN_ID</code>)</td></tr>
+</table>
+<ul>
+  <li>Always run experiments on 77. Match domains only when communicating with a physical robot, and stop other stacks during that time.</li>
+  <li>Do not publish duplicate <code>/clock</code> or <code>/tf</code> streams in the same domain (2 Gazebo instances = 2 clocks).</li>
+</ul>
+<h3>Resources</h3>
+<ul>
+  <li>WSL2 limits: 8GB RAM / 4 vCPU / 8GB swap (<code>.wslconfig</code>).</li>
+  <li><strong>Only 1 Gazebo instance at a time</strong>: choose the UbeROS <code>gazebo</code> service, a SLAM experiment, or a remrob simulation.</li>
+  <li>Temporarily stop the service Gazebo before experiments with <code>docker compose stop gazebo</code> for more stable operation.</li>
+</ul>
+<h3>Ports</h3>
+<table>
+  <tr><th>Port</th><th>Service</th></tr>
+  <tr><td>8080</td><td>UbeROS single ingress (public)</td></tr>
+  <tr><td>8088</td><td>remrob code-server</td></tr>
+  <tr><td>6080 / 5902 / 8765</td><td>remrob noVNC / VNC / Foxglove</td></tr>
+  <tr><td>9090 / 7681 / 9100 / 9000 / 9002 / 11811</td><td>Internal only (rosbridge, ttyd, experiment API, control, gz ws, discovery)</td></tr>
+</table>
+<h3>Authentication</h3>
+<ul>
+  <li><code>UBEROS_AUTH=off</code> assumes localhost-only use. Enable <code>basic</code> authentication before LAN/VPN exposure.</li>
+  <li>The <code>/experiment/</code> API inherits the proxy's authentication policy.</li>
+</ul>
+<h3>Versions</h3>
+<ul>
+  <li>UbeROS <code>.env</code> pins <code>ROS_DISTRO=jazzy</code> and <code>GZ_RELEASE=ionic</code>. Compose defaults to kilted, so do not run <code>up</code> without <code>.env</code>.</li>
+  <li>gz versions differ by container: <code>gazebo</code> service = Ionic 9.6, ROS container = Harmonic 8.15. Do not connect the two simulators to the same graph.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="troubleshooting">
+<h2>11. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Cause / action</th></tr>
+  <tr><td>Start returns 409 “An experiment is already running”</td><td>Stop the running experiment first, or press Stop and retry</td></tr>
+  <tr><td>Start returns 409 “Workspace has not been built”</td><td><code>docker exec uberos-ros-1 bash -lc "source /opt/ros/jazzy/setup.bash &amp;&amp; cd /ros_ws &amp;&amp; colcon build --symlink-install --packages-select uberos_slam_tools"</code></td></tr>
+  <tr><td>Still running after Stop</td><td>The API cleans up with SIGKILL after 30 seconds. Check: <code>docker exec uberos-ros-1 pgrep -af "slam_experiment|gz sim"</code></td></tr>
+  <tr><td>Panel/API unresponsive</td><td><code>docker compose restart ros</code> (terminates any running experiment)</td></tr>
+  <tr><td>Metrics empty</td><td>Stopped/timed-out runs may exit before evaluation and have no metrics. Check exit_code to confirm normal completion</td></tr>
+  <tr><td>Slow experiment or OOM</td><td>Stop other simulators, check <code>docker stats</code> and <code>free -h</code>, and restart after <code>wsl --shutdown</code> if needed</td></tr>
+  <tr><td>No GT; evaluated against odom</td><td>Check whether <code>gt.tum</code> is empty and whether the GT world (<code>tb3_sandbox_gt.sdf.xacro</code>) is being used</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="checklist">
+<h2>12. Checklists</h2>
+<h3>Before experiments</h3>
+<ul>
+  <li>At most 1 Gazebo instance?</li>
+  <li>Check available memory with <code>free -h</code></li>
+  <li>Workspace built? (<code>/ros_ws/install/setup.bash</code>)</li>
+</ul>
+<h3>Before external exposure</h3>
+<ul>
+  <li>Set <code>UBEROS_AUTH=basic</code> and configure <code>htpasswd</code></li>
+  <li>Ensure 8088/6080/5902 are not externally exposed</li>
+  <li>Use an SSH tunnel or VPN</li>
+</ul>
+<h3>After shutdown</h3>
+<ul>
+  <li>No leftover processes? (<code>pgrep -af "slam_experiment|gz sim"</code>)</li>
+  <li>Clean up unneeded bags (<code>docker exec uberos-ros-1 rm -rf /results/&lt;run_id&gt;</code>)</li>
+  <li>Use <code>docker compose down</code> (never <code>-v</code>, which deletes volumes)</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="files">
+<h2>13. File location summary</h2>
+<table>
+  <tr><th>Path</th><th>Contents</th></tr>
+  <tr><td><code>tools/uberos_slam_tools/scripts/slam_experiment.sh</code></td><td>Experiment orchestration</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/uberos_slam_tools/eval_slam.py</code></td><td>ATE/RPE evaluator</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/uberos_slam_tools/bag_eval.py</code></td><td>Offline bag reevaluation</td></tr>
+  <tr><td><code>tools/uberos_slam_tools/worlds/tb3_sandbox_gt.sdf.xacro</code></td><td>TB3 world publishing GT</td></tr>
+  <tr><td><code>services/experiment/server.py</code></td><td>Experiment API</td></tr>
+  <tr><td><code>services/experiment/test_server.py</code></td><td>API error-path tests</td></tr>
+  <tr><td><code>docs/operations/wsl2-multi-ros-operations.md</code></td><td>Multi-ROS 2 operating rules</td></tr>
+  <tr><td><code>tests/acceptance/s15-slam-lab.spec.js</code></td><td>Browser acceptance tests</td></tr>
+  <tr><td><code>/results</code> (volume <code>uberos_experiment-results</code>)</td><td>Experiment results storage</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="credits">
+<h2>14. Attribution and license</h2>
+<p>
+  The SLAM toolkit's evaluation and recording components were ported from
+  <strong>remrob-slam-lab</strong> (MIT). UbeROS and this document are distributed
+  under the UbeROS project (MIT).
+  Simulation uses Gazebo, navigation uses Nav2, mapping uses SLAM Toolbox, and
+  the robot model is TurtleBot3.
+</p>
+</section>
+
+</main>
+
+<footer>
+  UbeROS SLAM Lab User Guide · Created 2026-12-08 · Target: WSL2 (Ubuntu 24.04) + Docker Compose environment
+</footer>
+
+</body>
+</html>

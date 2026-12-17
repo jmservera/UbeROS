@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Gazebo ground-truth(model world pose)를 TUM 형식으로 기록한다.
+"""Record Gazebo ground truth (model world pose) in TUM format.
+Gazebo ground-truth(model world pose)를 TUM 형식으로 기록한다.
 
+Parse text output from `gz topic -e -t <gz_topic>` to save model_name's world pose.
 `gz topic -e -t <gz_topic>` 의 텍스트 출력을 파싱해 model_name 의 월드 포즈를 저장한다.
 
+Why parse directly: ros_gz_bridge's Pose_V -> TFMessage conversion reads
+child_frame_id only from gz Header data, so Pose_V messages from SceneBroadcaster
+produce empty frame names (ros_gz jazzy `geometry_msgs.cpp`).
 왜 직접 파싱하는가: ros_gz_bridge 의 Pose_V -> TFMessage 변환은 child_frame_id 를
 gz Header 의 data 에서만 읽기 때문에, SceneBroadcaster 가 보내는 Pose_V 는
 frame 이름이 모두 빈 문자열로 변환된다 (ros_gz jazzy `geometry_msgs.cpp`).
 
+Usage:
 사용:
   python3 scripts/gt_logger.py --output results/run/gt.tum --model turtlebot3_waffle \
       --topic /world/default/pose/info
 
+TUM format: timestamp tx ty tz qx qy qz qw
 TUM 형식: timestamp tx ty tz qx qy qz qw
 """
 import argparse
@@ -22,8 +29,11 @@ from .tum import format_line, stamp_seconds
 
 
 def parse_stream(stream, model, handle):
-    """gz 토픽 텍스트(protobuf text format)를 깊이 추적하며 스트리밍 파싱한다.
+    """Stream-parse gz topic text (protobuf text format), tracking nesting depth.
+    gz 토픽 텍스트(protobuf text format)를 깊이 추적하며 스트리밍 파싱한다.
 
+    Each pose may have its own header, so use only the top-level (depth 0)
+    header stamp as the timestamp.
     pose 마다 자체 header 가 붙을 수 있으므로, 최상위(depth 0) header 의 stamp 만
     시각으로 사용한다.
     """
@@ -75,7 +85,9 @@ def parse_stream(stream, model, handle):
 
 
 def sort_output(path):
-    """gz 스트림은 드물게 시간 역순 메시지를 포함하므로 TUM 을 시각순으로 정렬한다."""
+    """Sort TUM by timestamp because gz streams occasionally contain out-of-order messages.
+    gz 스트림은 드물게 시간 역순 메시지를 포함하므로 TUM 을 시각순으로 정렬한다.
+    """
     with open(path, encoding='utf-8') as handle:
         lines = [line for line in handle if line.strip()]
     lines.sort(key=lambda line: float(line.split()[0]))
@@ -95,7 +107,8 @@ def main():
             ['gz', 'topic', '-e', '-t', args.topic],
             stdout=subprocess.PIPE, text=True, bufsize=1)
     except FileNotFoundError:
-        raise SystemExit('ERROR: gz 명령을 찾을 수 없음 (Gazebo 미설치 또는 PATH 확인)') from None
+        raise SystemExit('ERROR: gz command not found (Gazebo missing; check PATH) / '
+                         'ERROR: gz 명령을 찾을 수 없음 (Gazebo 미설치 또는 PATH 확인)') from None
 
     def stop(_signum, _frame):
         proc.terminate()
@@ -119,7 +132,10 @@ def main():
     with open(args.output, encoding='utf-8') as handle:
         count = sum(1 for line in handle if line.strip())
     if count == 0:
-        print(f'[경고] gt.tum 이 비었습니다: 모델 "{args.model}" 포즈를 '
+        print(f'[Warning] gt.tum is empty: no pose for model "{args.model}" found on '
+              f'{args.topic} (check gz format changes or world/model names). '
+              'slam_experiment.sh falls back to odometry. / '
+              f'[경고] gt.tum 이 비었습니다: 모델 "{args.model}" 포즈를 '
               f'{args.topic} 에서 찾지 못했습니다 (gz 포맷 변경 또는 월드/모델 이름 확인). '
               'slam_experiment.sh 는 오도메트리로 폴백합니다.', file=sys.stderr)
         return 1

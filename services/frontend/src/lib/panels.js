@@ -79,6 +79,8 @@ export const PANEL_DEFS = {
   'slam-lab': {
     componentType: 'slam-lab',
     title: 'SLAM Lab',
+    // Native Svelte panel using services/experiment directly
+    // (experiment start/stop, metrics, run history, bag re-evaluation).
     // services/experiment API 를 직접 사용하는 네이티브 Svelte 패널
     // (실험 시작/중지, 지표, 실행 이력, bag 재평가).
     popout: true,
@@ -179,6 +181,8 @@ export function buildEditorPanel(el) {
   el.appendChild(makeIframe(PANEL_DEFS.editor.url));
 }
 
+// SLAM Lab panel: a Svelte component calling services/experiment directly.
+// Unmount when Golden Layout destroys the panel (pop-out/dock-back/close).
 // SLAM Lab 패널: services/experiment API 를 직접 호출하는 Svelte 컴포넌트.
 // Golden Layout 이 패널을 파괴할 때(팝아웃/도크백/닫기) unmount 한다.
 export function buildSlamLabPanel(el) {
@@ -232,6 +236,7 @@ export function buildRosStatusPanel(el) {
       },
       () => {
         nodesList.textContent =
+          '(Node query failed — rosapi service (/rosapi/nodes) is not responding) ' +
           '(노드 조회 실패 — rosapi 서비스(/rosapi/nodes)가 응답하지 않습니다)';
         countText.textContent = '· node query failed';
       }

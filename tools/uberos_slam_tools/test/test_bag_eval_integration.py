@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""bag_eval 통합 테스트: 합성 MCAP bag 을 만들어 재평가 파이프라인 전체를 검증한다.
+"""bag_eval integration test: create a synthetic MCAP bag to verify the full reevaluation pipeline.
+bag_eval 통합 테스트: 합성 MCAP bag 을 만들어 재평가 파이프라인 전체를 검증한다.
 
+Record /tf, /odom, and /map with rosbag2_py, then run bag_eval and check
+est/ref TUM, map, and metrics artifacts. Requires a ROS environment:
 rosbag2_py 로 /tf, /odom, /map 을 기록한 뒤 bag_eval 을 실행해
 est/ref TUM, 지도, metrics 산출물을 확인한다. ROS 환경이 필요하다:
 
@@ -85,7 +88,9 @@ def map_message():
 
 
 def write_bag(path, steps=50, dt=0.1):
-    """원형 궤적을 도는 5초짜리 합성 bag (10Hz)."""
+    """Create a five-second synthetic bag following a circular trajectory (10 Hz).
+    원형 궤적을 도는 5초짜리 합성 bag (10Hz).
+    """
     writer = rosbag2_py.SequentialWriter()
     writer.open(
         rosbag2_py.StorageOptions(uri=path, storage_id='mcap'),
@@ -134,27 +139,27 @@ def main():
         check('bag_eval exit 0', rc == 0)
         est = read_tum(os.path.join(out, 'est.tum'))
         ref = read_tum(os.path.join(out, 'ref.tum'))
-        check(f'est.tum {steps} 포즈', len(est) == steps)
-        check(f'ref.tum {steps} 포즈', len(ref) == steps)
-        check('첫 est 포즈 = odom->base (1, 0)',
+        check(f'est.tum {steps} poses / est.tum {steps} 포즈', len(est) == steps)
+        check(f'ref.tum {steps} poses / ref.tum {steps} 포즈', len(ref) == steps)
+        check('First est pose = odom->base (1, 0) / 첫 est 포즈 = odom->base (1, 0)',
               abs(float(est[0][1]) - 1.0) < 1e-6 and abs(float(est[0][2])) < 1e-6)
-        check('est 와 ref 궤적 일치',
+        check('est and ref trajectories match / est 와 ref 궤적 일치',
               all(abs(float(a[1]) - float(b[1])) < 1e-5
                   and abs(float(a[2]) - float(b[2])) < 1e-5
                   for a, b in zip(est, ref)))
 
         with open(os.path.join(out, 'map.pgm'), 'rb') as handle:
             raw = handle.read()
-        check('map.pgm 헤더', raw.startswith(b'P5\n4 4\n255\n'))
-        check('map.pgm 점유 픽셀 4개', raw[13:].count(0) == 4)
+        check('map.pgm header / map.pgm 헤더', raw.startswith(b'P5\n4 4\n255\n'))
+        check('map.pgm has 4 occupied pixels / map.pgm 점유 픽셀 4개', raw[13:].count(0) == 4)
 
         metrics_path = os.path.join(out, 'metrics.md')
-        check('metrics.md 생성', os.path.exists(metrics_path))
+        check('metrics.md created / metrics.md 생성', os.path.exists(metrics_path))
         if os.path.exists(metrics_path):
             with open(metrics_path, encoding='utf-8') as handle:
                 text = handle.read()
             ate = float(text.split('| ate_rmse_m |')[1].split('|')[0])
-            check('ATE ≈ 0 (동일 궤적)', ate < 1e-4)
+            check('ATE ≈ 0 (identical trajectories) / ATE ≈ 0 (동일 궤적)', ate < 1e-4)
 
     print()
     if all(CHECKS):

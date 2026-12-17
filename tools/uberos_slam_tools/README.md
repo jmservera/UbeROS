@@ -1,7 +1,14 @@
 # uberos_slam_tools
 
+[English](README.en.md) | [한국어](README.md)
+
 UbeROS 워크스페이스용 SLAM 궤적 기록·평가 도구 모음.
 `remrob-slam-lab`(MIT)의 `scripts/`·`tests/`에서 이식했다 (아래 NOTICE 참고).
+
+> **Language options:** the native SLAM Lab panel and standalone `/experiment/`
+> web page offer English/Korean selectors. The initial language follows your
+> browser locale; an explicit choice is saved when browser storage is available.
+> CLI/API diagnostics include both English and Korean.
 
 ## 모듈별 실행 위치
 
@@ -34,6 +41,7 @@ python3 src/uberos_slam_tools/test/test_bag_eval.py
 python3 src/uberos_slam_tools/test/test_bag_eval_integration.py
 # experiment API error paths (server.py is mounted at /experiment)
 python3 /experiment/test_server.py
+# Only in an environment with evo installed:
 # evo가 설치된 환경에서만:
 python3 src/uberos_slam_tools/test/test_eval_slam_evo.py
 ```
@@ -60,6 +68,7 @@ TB3 + Nav2 + slam_toolbox 실험을 수행하고 bag/지도/TUM/metrics를 저�
 ```bash
 source /opt/ros/jazzy/setup.bash && source /ros_ws/install/setup.bash
 cd /ros_ws/src/uberos_slam_tools
+# 45-second experiment
 OUT=/ros_ws/results/run1 bash scripts/slam_experiment.sh 45   # 45초 실험
 ```
 
@@ -74,6 +83,7 @@ OUT=/ros_ws/results/run1 bash scripts/slam_experiment.sh 45   # 45초 실험
 `/map` → `map.pgm/yaml`, `/odom` → `ref.tum`, `/tf`(map→base_footprint 합성) → `est.tum`.
 
 ```bash
+# If --gt is omitted, evaluate against ref (odom)
 ros2 run uberos_slam_tools bag_eval \
   --bag /ros_ws/results/stage3-run2/bag \
   --out /ros_ws/results/stage3-run2/offline \
