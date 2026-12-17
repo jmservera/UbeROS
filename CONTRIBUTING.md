@@ -54,6 +54,7 @@ PYTHONPATH=tools/uberos_slam_tools python3 tools/uberos_slam_tools/test/test_eva
 PYTHONPATH=tools/uberos_slam_tools python3 tools/uberos_slam_tools/test/test_eval_slam_edge.py
 
 # Acceptance suite (Playwright; needs the full stack up)
+npm ci --prefix tests
 npm test --prefix tests -- --grep <area>
 ```
 

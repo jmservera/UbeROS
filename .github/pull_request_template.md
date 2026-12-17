@@ -12,7 +12,7 @@
      host OS, Docker version, ROS_DISTRO / GZ_RELEASE pair, GPU overlay. -->
 
 - [ ] `docker compose config -q` passes
-- [ ] Smoke test (`node tests/smoke.mjs`) passes, or scores above explain why not
+- [ ] Smoke test (`node tests/smoke.mjs`) passes, or the Testing section above explains why not
 - [ ] Relevant unit/acceptance tests pass (name them)
 
 ## Release-impact checklist
