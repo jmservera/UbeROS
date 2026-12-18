@@ -73,7 +73,7 @@ jobs:
         working-directory: tests
         run: npx playwright install --with-deps chromium
 
-      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9)
+      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9 + S14)
         working-directory: tests
         run: >
           npm test --
@@ -87,6 +87,7 @@ jobs:
           acceptance/s5b-popout-dockback.spec.js
           acceptance/s7-system-menu.spec.js
           acceptance/s9-service-reset.spec.js
+          acceptance/s14-theme-g-about.spec.js
 
       # Remaining browser-only coverage stays out of CI for now:
       # S6 exercises editor file persistence and S8 covers auth toggle modes.

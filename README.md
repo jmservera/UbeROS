@@ -149,6 +149,14 @@ Release bundles use prebuilt images: changing these build-time settings cannot
 change the software inside a published image. Use a source build to select a
 different ROS/Gazebo combination.
 
+The **About** dialog shows the running ROS distribution and base package,
+Gazebo Sim version, and each service's image information. A Gazebo release
+family is inferred from the Sim major version; it is not proof of all installed
+Gazebo libraries. The dialog refreshes while open. Older or custom images that
+do not report their versions, stopped services, and inaccessible Docker data
+are shown as unavailable. Rebuild and recreate the affected services to enable
+reporting after upgrading.
+
 ### Docker socket access (including WSL)
 
 The control service needs Docker API access for simulator launch/stop and service

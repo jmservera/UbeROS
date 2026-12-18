@@ -27,6 +27,24 @@ if [[ -f /opt/uberos-bridge/setup.bash ]]; then
 fi
 set -u
 
+if [[ -d /run/uberos-versions ]]; then
+    sim_version="$(timeout 5 gz sim --versions)" || {
+        echo "WARNING: unable to determine the Gazebo Sim version" >&2
+        sim_version=''
+    }
+    if version_tmp="$(mktemp /run/uberos-versions/.gazebo.XXXXXXXX)"; then
+        if ! { printf '%s\n' "${HOSTNAME:-}" "${ROS_DISTRO}" "${sim_version}" > "${version_tmp}" &&
+            mv -f "${version_tmp}" /run/uberos-versions/gazebo.info; }; then
+            echo "WARNING: unable to publish Gazebo version information" >&2
+            rm -f "${version_tmp}"
+        fi
+    else
+        echo "WARNING: unable to create Gazebo version report" >&2
+    fi
+else
+    echo "WARNING: Gazebo version report volume is unavailable" >&2
+fi
+
 # Headless physics/scene server. `-s` = server only (no GUI/render), `-r` = run
 # immediately so poses stream without a manual play. Verbosity kept low.
 gz sim -s -r -v 1 "${WORLD}" &

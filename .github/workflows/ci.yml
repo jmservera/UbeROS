@@ -58,6 +58,9 @@ jobs:
         with:
           node-version: 20.19
 
+      - name: Test runtime version reporting
+        run: node --test tests/control-versions.test.mjs
+
       - name: Lint JavaScript (ESLint)
         run: |
           npm init -y > /dev/null 2>&1
