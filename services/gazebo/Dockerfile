@@ -8,6 +8,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG ROS_DISTRO
 ARG GZ_RELEASE=
+ARG GAZEBO_EXPERIMENTAL=0
+ARG GZ_VENDOR_REF=
 ENV ROS_DISTRO=${ROS_DISTRO}
 
 ARG UBEROS_VERSION=dev
@@ -16,8 +18,8 @@ LABEL org.opencontainers.image.version="${UBEROS_VERSION}" \
       org.opencontainers.image.source="https://github.com/jmservera/UbeROS"
 
 COPY install-gazebo.sh /tmp/install-gazebo.sh
-RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare
-RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge \
+RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}"
+RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}" \
     && rm /tmp/install-gazebo.sh
 
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml

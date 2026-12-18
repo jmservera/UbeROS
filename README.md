@@ -100,6 +100,8 @@ Settings live in `.env` (committed defaults contain no secrets):
 | `ROS_DISTRO` | `kilted` | ROS 2 distribution (switch to `jazzy` as fallback) |
 | `GZ_RELEASE` | empty | ROS-recommended Gazebo release; optional explicit selection |
 | `GAZEBO_BASE_IMAGE` | `ros:${ROS_DISTRO}-ros-base` | Base image for the Gazebo source build; must contain the selected ROS distribution |
+| `GAZEBO_EXPERIMENTAL` | `0` | Set to `1` to attempt untested ROS/Gazebo combinations |
+| `GZ_VENDOR_REF` | empty | Experimental override for the Gazebo vendor Git branch |
 | `UBEROS_PORT` | `8080` | Host port for the proxy |
 | `UBEROS_WORKSPACE` | `$HOME/uberos-workspace` | Host ROS workspace bind-mounted at `/ros_ws/src` |
 | `UBEROS_GPU` | `none` | GPU overlay `install.sh` applies (`none`, `nvidia`, `intel`, `wsl`) |
@@ -116,8 +118,27 @@ For source builds, leave `GZ_RELEASE` empty to install the Gazebo release
 recommended by ROS: Kilted uses Ionic and Jazzy uses Harmonic. You can also
 set the matching release explicitly. Kilted with Harmonic is supported as a
 non-default combination and builds its ROS bridge from source, so its build
-takes longer. Other combinations are rejected rather than mixing incompatible
-libraries.
+takes longer. Other combinations are rejected by default.
+
+To attempt an **untested** combination, set `GAZEBO_EXPERIMENTAL=1` along with
+`ROS_DISTRO` and `GZ_RELEASE`, then rebuild. For example:
+
+```dotenv
+ROS_DISTRO=jazzy
+GZ_RELEASE=ionic
+GAZEBO_EXPERIMENTAL=1
+```
+
+Non-default combinations install Gazebo from OSRF packages and build the ROS
+bridge from source. Harmonic, Ionic and Jetty select their matching vendor
+branches automatically; for another Gazebo release, set `GZ_VENDOR_REF` to
+the corresponding vendor branch. The override applies only to source-built
+non-default pairings; see the [Gazebo vendor package guidance](https://gazebosim.org/docs/latest/ros2_gz_vendor_pkgs/#installing-non-default-gazebo-ros-2-pairings-with-vendor-packages).
+The selected ROS base, OSRF packages,
+vendor branch and `ros_gz` branch must exist and be compatible. Even a
+successful build does not guarantee that the bridge or simulator works; verify
+the scene and ROS topics. Experimental combinations are unsupported and can
+fail to build or run. They may take considerably longer to build.
 
 Existing configurations that set `GZ_RELEASE=ionic` must clear it or change it
 to `harmonic` when switching to Jazzy. After changing either setting, rebuild

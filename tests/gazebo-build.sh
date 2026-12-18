@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${root}"
 
-config="$(ROS_DISTRO=jazzy GZ_RELEASE='' GAZEBO_BASE_IMAGE='' \
+config="$(ROS_DISTRO=jazzy GZ_RELEASE='' GAZEBO_BASE_IMAGE='' GAZEBO_EXPERIMENTAL=0 GZ_VENDOR_REF='' \
     docker compose --env-file .env.example config --format json)"
 printf '%s' "${config}" | python3 -c '
 import json, sys
@@ -12,6 +12,18 @@ args = json.load(sys.stdin)["services"]["gazebo"]["build"]["args"]
 assert args["ROS_DISTRO"] == "jazzy", args
 assert args["GZ_RELEASE"] == "", args
 assert args["GAZEBO_BASE_IMAGE"] == "ros:jazzy-ros-base", args
+assert args["GAZEBO_EXPERIMENTAL"] == "0", args
+assert args["GZ_VENDOR_REF"] == "", args
+'
+
+config="$(ROS_DISTRO=jazzy GZ_RELEASE=ionic GAZEBO_EXPERIMENTAL=1 GZ_VENDOR_REF=kilted \
+    docker compose --env-file .env.example config --format json)"
+printf '%s' "${config}" | python3 -c '
+import json, sys
+args = json.load(sys.stdin)["services"]["gazebo"]["build"]["args"]
+assert args["GZ_RELEASE"] == "ionic", args
+assert args["GAZEBO_EXPERIMENTAL"] == "1", args
+assert args["GZ_VENDOR_REF"] == "kilted", args
 '
 
 log="$(mktemp)"
@@ -34,6 +46,55 @@ if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
     exit 1
 fi
 if ! grep -q 'base image does not contain ROS jazzy' "${log}"; then
+    cat "${log}" >&2
+    exit 1
+fi
+
+if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+    --build-arg GZ_RELEASE=unlisted --build-arg GAZEBO_EXPERIMENTAL=1 \
+    services/gazebo >"${log}" 2>&1; then
+    echo "Expected an unknown Gazebo release without a vendor ref to be rejected" >&2
+    exit 1
+fi
+if ! grep -q 'set GZ_VENDOR_REF to the Gazebo vendor branch matching unlisted' "${log}"; then
+    cat "${log}" >&2
+    exit 1
+fi
+
+if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+    --build-arg GAZEBO_EXPERIMENTAL=yes services/gazebo >"${log}" 2>&1; then
+    echo "Expected an invalid experimental flag to be rejected" >&2
+    exit 1
+fi
+if ! grep -q 'GAZEBO_EXPERIMENTAL must be 0 or 1' "${log}"; then
+    cat "${log}" >&2
+    exit 1
+fi
+
+if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+    --build-arg GZ_VENDOR_REF=kilted services/gazebo >"${log}" 2>&1; then
+    echo "Expected a vendor override without experimental mode to be rejected" >&2
+    exit 1
+fi
+if ! grep -q 'GZ_VENDOR_REF requires GAZEBO_EXPERIMENTAL=1' "${log}"; then
+    cat "${log}" >&2
+    exit 1
+fi
+
+docker run --rm --network none --entrypoint bash \
+    -v "${root}/services/gazebo/install-gazebo.sh:/install-gazebo.sh:ro" \
+    ros:jazzy-ros-base -c '
+        apt-get() { printf "apt-get %s\n" "$*"; }
+        curl() { :; }
+        git() { printf "git %s\n" "$*"; mkdir -p "${@: -1}"; }
+        rosdep() { :; }
+        colcon() { :; }
+        source /install-gazebo.sh jazzy unlisted prepare 1 custom-branch
+        source /install-gazebo.sh jazzy unlisted bridge 1 custom-branch
+    ' >"${log}" 2>&1
+if ! grep -Fq 'apt-get install -y --no-install-recommends gz-unlisted' "${log}" ||
+   ! grep -Fq -- '--branch custom-branch https://github.com/gazebo-release/gz_msgs_vendor.git' "${log}" ||
+   ! grep -Fq -- '--branch jazzy https://github.com/gazebosim/ros_gz.git' "${log}"; then
     cat "${log}" >&2
     exit 1
 fi

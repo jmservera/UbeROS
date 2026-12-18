@@ -19,7 +19,9 @@ Keep Kilted as the default ROS distribution. Build the Gazebo service on a
 configurable ROS base matching `ROS_DISTRO`, and install ROS's recommended
 Gazebo packages when `GZ_RELEASE` is empty. Support explicit Jazzy/Harmonic
 and Kilted/Ionic, plus Kilted/Harmonic with a bridge built against Harmonic.
-Reject other combinations instead of silently mixing library releases.
+Reject other combinations by default. An explicit experimental opt-in attempts
+other combinations using OSRF packages and a source-built bridge, without
+claiming compatibility.
 
 This decision replaces ADR-001's Gazebo image and pairing statements, not its
 choice of Kilted as the default ROS distribution.
@@ -28,5 +30,7 @@ choice of Kilted as the default ROS distribution.
 
 - The ROS-recommended Gazebo version follows the selected ROS distribution.
 - Kilted/Harmonic is a non-default combination and requires a source build.
+- Experimental combinations may fail to build or run and require compatible
+  Gazebo packages, vendor branches, and ROS bridge sources.
 - Existing configurations that pair Jazzy with Ionic must be updated.
 - Prebuilt release images cannot change ROS or Gazebo versions after build.

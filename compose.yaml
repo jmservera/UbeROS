@@ -107,6 +107,8 @@ services:
         GZ_RELEASE: ${GZ_RELEASE:-}
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
         GAZEBO_BASE_IMAGE: ${GAZEBO_BASE_IMAGE:-ros:${ROS_DISTRO:-kilted}-ros-base}
+        GAZEBO_EXPERIMENTAL: ${GAZEBO_EXPERIMENTAL:-0}
+        GZ_VENDOR_REF: ${GZ_VENDOR_REF:-}
     depends_on:
       discovery-server:
         condition: service_healthy
