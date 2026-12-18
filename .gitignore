@@ -13,6 +13,7 @@
 
 # UbeROS: local secrets and auth material (never commit)
 config/nginx/.htpasswd
+config/.initial-credentials
 services/**/.env.local
 *.local.env
 

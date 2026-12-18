@@ -267,7 +267,7 @@ services:
       # plane itself, the proxy, and discovery-server are intentionally excluded.
       UBEROS_SERVICES: ${UBEROS_SERVICES:-ros,gazebo,turtlesim,editor,frontend}
       # Surfaced to the SPA so it knows whether to show Logout (BR-008).
-      UBEROS_AUTH: ${UBEROS_AUTH:-off}
+      UBEROS_AUTH: ${UBEROS_AUTH:-basic}
       # Running UbeROS version surfaced by /control/version and the frontend
       # About dialog (Theme G, FR-G1/FR-G2). Defaults to `dev`; the release
       # pipeline overrides it at build/deploy time.
@@ -291,7 +291,7 @@ services:
       context: ./services/proxy
     environment:
       # Toggle proxy basic auth without code edits (BR-010, N-05).
-      UBEROS_AUTH: ${UBEROS_AUTH:-off}
+      UBEROS_AUTH: ${UBEROS_AUTH:-basic}
     depends_on:
       ros:
         condition: service_healthy
