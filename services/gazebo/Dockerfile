@@ -1,45 +1,26 @@
-# UbeROS Gazebo simulator container (PRD Theme F, FR-F1).
-#
-# Runs Gazebo HEADLESSLY (`gz sim -s`, server only) and exposes the running
-# simulation to the browser as SCENE STATE over a WebSocket (gz-launch
-# WebsocketServer plugin, port 9002) — NOT a pixel stream. The browser renders
-# the scene client-side with the self-hosted gzweb client, so this container
-# needs no Xvfb, no VNC sidecar, and no server-side GL context for the 3D world
-# view. This replaces the old `simulator` (Xvfb) + `vnc` (x11vnc/noVNC) pair.
-# See .copilot-tracking/research/2026-07-21/gzweb-web-visualization-feasibility-research.md
-#
-# GZ_RELEASE is parameterized (default ionic). On Ionic the websocket server
-# ships with gz-launch (`gz::launch::WebsocketServer`) and the `-full` image
-# includes gz-launch; switch GZ_RELEASE in .env with no other edits.
-ARG GZ_RELEASE=ionic
+# Gazebo, its WebSocket server, and the ROS bridge use the same release.
 ARG ROS_DISTRO=kilted
-FROM ghcr.io/openrobotics/gazebo:${GZ_RELEASE}-full
+ARG GAZEBO_BASE_IMAGE=ros:${ROS_DISTRO}-ros-base
+# hadolint ignore=DL3006
+FROM ${GAZEBO_BASE_IMAGE}
 
-# Hadolint DL4006: RUN commands in this file use pipes, so execute RUN with
-# bash + pipefail to propagate errors from all pipeline segments.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# ROS_DISTRO is not automatically re-exposed after FROM; redeclare it so the
-# Theme E ros_gz bridge (added later to this same container) can source ROS.
 ARG ROS_DISTRO
+ARG GZ_RELEASE=
+ARG GAZEBO_EXPERIMENTAL=0
+ARG GZ_VENDOR_REF=
 ENV ROS_DISTRO=${ROS_DISTRO}
 
-# OCI provenance labels. UBEROS_VERSION defaults to `dev` for local builds and
-# is overridden at release time (FR-A5). See docs/VERSIONING.md.
 ARG UBEROS_VERSION=dev
 LABEL org.opencontainers.image.version="${UBEROS_VERSION}" \
       org.opencontainers.image.title="uberos-gazebo" \
       org.opencontainers.image.source="https://github.com/jmservera/UbeROS"
 
-# procps provides pgrep for the health check. The gz-launch websocket server
-# plugin is expected to be present in the `-full` image used by this service.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        procps \
-        curl \
-        gnupg2 \
-        ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+COPY install-gazebo.sh /tmp/install-gazebo.sh
+RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}"
+RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}" \
+    && rm /tmp/install-gazebo.sh
 
 # --- Theme E: ros_gz bridge (FR-E1/FR-E4/FR-E5) -------------------------------
 # The Gazebo `-full` base is NOT a ROS image, so add the packages.ros.org apt
@@ -73,24 +54,13 @@ RUN . /etc/os-release \
 # ROS_DISCOVERY_SERVER and ROS_DOMAIN_ID are supplied by compose so the bridge
 # joins the ROS graph over unicast (FR-E3/FR-E4, RISK-4).
 
-# Default bridge topic map (/clock). Additive: more topics append here (FR-E2).
 COPY config/ros_gz_bridge.yaml /etc/uberos/ros_gz_bridge.yaml
-# ------------------------------------------------------------------------------
-
-# Disable automatic Fuel downloads; the world uses built-in primitives only.
 COPY config/fuel.yaml /root/.gz/fuel/config.yaml
-
-# The world SDF and any models are mounted read-only at /simulation (see
-# compose.yaml). The scene-broadcaster/physics systems in the world produce the
-# scene graph and pose stream the WebsocketServer bridges to the browser.
 ENV GZ_SIM_RESOURCE_PATH=/simulation/models:/simulation/worlds
 
 COPY config/websocket.gzlaunch /etc/uberos/websocket.gzlaunch
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# The scene-state WebSocket (9002) is reached only through the proxy at
-# /gzweb/ws/; it is never host-published (INV-04, WP-13 security baseline).
 EXPOSE 9002
-
 ENTRYPOINT ["/entrypoint.sh"]

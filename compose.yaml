@@ -22,6 +22,7 @@ volumes:
   ros-workspace:
   ros-home:
   gazebo-home:
+  runtime-versions:
   editor-data:
   # code-server machine/config dir (~/.config/code-server) — persists config
   # (e.g. config.yaml) separately from user-data so it survives restarts too.
@@ -64,6 +65,7 @@ services:
       - ${UBEROS_WORKSPACE:-./workspace}/src:/ros_ws/src
       - ros-workspace:/ros_ws
       - ros-home:/root/.ros
+      - runtime-versions:/run/uberos-versions
     networks:
       - ros_net
       - web_net
@@ -105,8 +107,11 @@ services:
     build:
       context: ./services/gazebo
       args:
-        GZ_RELEASE: ${GZ_RELEASE:-ionic}
+        GZ_RELEASE: ${GZ_RELEASE:-}
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
+        GAZEBO_BASE_IMAGE: ${GAZEBO_BASE_IMAGE:-ros:${ROS_DISTRO:-kilted}-ros-base}
+        GAZEBO_EXPERIMENTAL: ${GAZEBO_EXPERIMENTAL:-0}
+        GZ_VENDOR_REF: ${GZ_VENDOR_REF:-}
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -118,6 +123,7 @@ services:
     volumes:
       - ./simulation:/simulation:ro
       - gazebo-home:/root/.gz
+      - runtime-versions:/run/uberos-versions
     networks:
       - ros_net
       - web_net
@@ -275,9 +281,14 @@ services:
     volumes:
       # Read/write access to the Docker socket to restart individual services.
       # The API surface is restricted to the allowlist above (see server.js).
-      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: ${UBEROS_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
       # Durable store for system settings (config.json). Persists across restarts.
       - control-data:/data
+      - runtime-versions:/run/uberos-versions:ro
     networks:
       - web_net
     # Never host-published; reachable only through the proxy (INV-04, WP-13).

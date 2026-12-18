@@ -25,16 +25,14 @@ export async function getConfig() {
   }
 }
 
-// Running UbeROS version for the Help ▸ About dialog (Theme G, FR-G3). The value
-// comes from the control plane's /version endpoint (UBEROS_VERSION, defaults to
-// `dev`). Falls back to `dev` if the control plane is unreachable.
-export async function getVersion() {
-  try {
-    const { version } = await json('/version');
-    return version ?? 'dev';
-  } catch {
-    return 'dev';
-  }
+export async function getVersion(signal) {
+  const { version } = await json('/version', { signal });
+  if (typeof version !== 'string' || !version) throw new Error('Invalid UbeROS version');
+  return version;
+}
+
+export async function getRuntimeVersions(signal) {
+  return json('/versions', { signal });
 }
 
 // Current per-service container health for the Services menu.
