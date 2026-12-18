@@ -30,6 +30,7 @@ import { Buffer } from 'node:buffer';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { installedSimulators } from './simulators.js';
+import { collectVersions } from './versions.js';
 
 const DOCKER_SOCKET = process.env.DOCKER_SOCKET || '/var/run/docker.sock';
 const DOCKER_API = process.env.DOCKER_API_VERSION || 'v1.44';
@@ -154,15 +155,20 @@ function dockerRequest(method, path, { timeoutMs = 60000 } = {}) {
   });
 }
 
-// List this project's containers, keyed by their compose service name.
-async function listProjectContainers() {
+// List only this project's containers.
+async function listProjectContainerSummaries(timeoutMs = 60000) {
   const filters = encodeURIComponent(
     JSON.stringify({ label: [`com.docker.compose.project=${PROJECT}`] })
   );
-  const { status, body } = await dockerRequest('GET', `/containers/json?all=1&filters=${filters}`);
+  const { status, body } = await dockerRequest('GET', `/containers/json?all=1&filters=${filters}`, { timeoutMs });
   if (status !== 200) throw new Error(`docker list failed (${status})`);
+  return JSON.parse(body);
+}
+
+// List this project's containers, keyed by their compose service name.
+async function listProjectContainers() {
   const byService = new Map();
-  for (const c of JSON.parse(body)) {
+  for (const c of await listProjectContainerSummaries()) {
     const service = c.Labels?.['com.docker.compose.service'];
     if (service) byService.set(service, c);
   }
@@ -450,6 +456,12 @@ const server = http.createServer(async (req, res) => {
     // overrides it at build/deploy time.
     if (req.method === 'GET' && path === '/version') {
       return sendJson(res, 200, { version: VERSION });
+    }
+
+    if (req.method === 'GET' && path === '/versions') {
+      return sendJson(res, 200, await collectVersions(
+        await listProjectContainerSummaries(5000), '/run/uberos-versions'
+      ));
     }
 
     if (req.method === 'GET' && path === '/services') {

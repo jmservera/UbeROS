@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.version="${UBEROS_VERSION}" \
 
 WORKDIR /app
 COPY package.json ./
-COPY server.js simulators.js ./
+COPY server.js simulators.js versions.js ./
 
 # No dependencies to install (stdlib only); npm ci is skipped intentionally.
 
