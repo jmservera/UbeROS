@@ -129,5 +129,8 @@ jobs:
       - name: Validate compose config
         run: docker compose config --quiet
 
+      - name: Check Gazebo build configuration
+        run: bash tests/gazebo-build.sh
+
       - name: Build images
         run: docker compose build

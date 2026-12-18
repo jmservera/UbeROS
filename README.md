@@ -98,7 +98,8 @@ Settings live in `.env` (committed defaults contain no secrets):
 | Variable | Default | Purpose |
 |---|---|---|
 | `ROS_DISTRO` | `kilted` | ROS 2 distribution (switch to `jazzy` as fallback) |
-| `GZ_RELEASE` | `ionic` | Gazebo release (switch to `harmonic` with Jazzy) |
+| `GZ_RELEASE` | empty | ROS-recommended Gazebo release; optional explicit selection |
+| `GAZEBO_BASE_IMAGE` | `ros:${ROS_DISTRO}-ros-base` | Base image for the Gazebo source build; must contain the selected ROS distribution |
 | `UBEROS_PORT` | `8080` | Host port for the proxy |
 | `UBEROS_WORKSPACE` | `$HOME/uberos-workspace` | Host ROS workspace bind-mounted at `/ros_ws/src` |
 | `UBEROS_GPU` | `none` | GPU overlay `install.sh` applies (`none`, `nvidia`, `intel`, `wsl`) |
@@ -108,6 +109,24 @@ Settings live in `.env` (committed defaults contain no secrets):
 | `UBEROS_AUTH` | `off` | Set to `basic` to enable proxy authentication |
 | `UBEROS_SERVICES` | `ros,gazebo,editor,frontend` | Services the system menu may reset |
 | `NPM_REGISTRY` | public npm | npm registry for image builds; point at a proxy in `.env` |
+
+### ROS and Gazebo versions
+
+For source builds, leave `GZ_RELEASE` empty to install the Gazebo release
+recommended by ROS: Kilted uses Ionic and Jazzy uses Harmonic. You can also
+set the matching release explicitly. Kilted with Harmonic is supported as a
+non-default combination and builds its ROS bridge from source, so its build
+takes longer. Other combinations are rejected rather than mixing incompatible
+libraries.
+
+Existing configurations that set `GZ_RELEASE=ionic` must clear it or change it
+to `harmonic` when switching to Jazzy. After changing either setting, rebuild
+the source images with `docker compose build` and recreate the services with
+`docker compose up -d`.
+
+Release bundles use prebuilt images: changing these build-time settings cannot
+change the software inside a published image. Use a source build to select a
+different ROS/Gazebo combination.
 
 ### Docker socket access (including WSL)
 
@@ -324,6 +343,7 @@ reports for Apple-silicon support are especially appreciated.
 
 > **Note:** The primary ROS distribution (Kilted) passed SPIKE-A image and
 > package verification. See [ADR-001](docs/decisions/ADR-001-ros-distro.md).
-> Current implementation defaults are `ROS_DISTRO=kilted` and
-> `GZ_RELEASE=ionic`. If a compatibility rollback is needed, set
-> `ROS_DISTRO=jazzy` and `GZ_RELEASE=harmonic`.
+> Current source-build defaults are `ROS_DISTRO=kilted` and an empty
+> `GZ_RELEASE`, which selects Ionic. Set `ROS_DISTRO=jazzy` for the
+> ROS-recommended Jazzy/Harmonic combination. Gazebo selection is documented
+> in [ADR-012](docs/decisions/ADR-012-gazebo-version-selection.md).

@@ -82,6 +82,7 @@ jobs:
           acceptance/s2-window-manager.spec.js
           acceptance/s3-terminal-ros.spec.js
           acceptance/s4-novnc-frame.spec.js
+          acceptance/s4a-gazebo-gzweb.spec.js
           acceptance/s5-popout-isolation.spec.js
           acceptance/s5b-popout-dockback.spec.js
           acceptance/s7-system-menu.spec.js

@@ -104,8 +104,9 @@ services:
     build:
       context: ./services/gazebo
       args:
-        GZ_RELEASE: ${GZ_RELEASE:-ionic}
+        GZ_RELEASE: ${GZ_RELEASE:-}
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
+        GAZEBO_BASE_IMAGE: ${GAZEBO_BASE_IMAGE:-ros:${ROS_DISTRO:-kilted}-ros-base}
     depends_on:
       discovery-server:
         condition: service_healthy
