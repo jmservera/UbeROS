@@ -51,6 +51,8 @@ services:
       context: ./services/ros
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
+        # Pinned base image (ADR-012); must match ROS_DISTRO above.
+        ROS_IMAGE_REF: ${ROS_IMAGE_REF:-ros:kilted-ros-base@sha256:25f70fee3c39a09385cdd25d9007ec14445609f943a73cf72b95000fbb7325f1}
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -106,6 +108,8 @@ services:
       args:
         GZ_RELEASE: ${GZ_RELEASE:-ionic}
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
+        # Pinned base image (ADR-012); must match GZ_RELEASE above.
+        GZ_IMAGE_REF: ${GZ_IMAGE_REF:-ghcr.io/openrobotics/gazebo:ionic-full@sha256:4348352517a94f9ea8588eaee03d5c04f06edfd2ef2a32b4e5b55b756ec4b1a7}
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -153,6 +157,7 @@ services:
       context: ./services/turtlesim
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
+        ROS_IMAGE_REF: ${ROS_IMAGE_REF:-ros:kilted-ros-base@sha256:25f70fee3c39a09385cdd25d9007ec14445609f943a73cf72b95000fbb7325f1}
     depends_on:
       discovery-server:
         condition: service_healthy
