@@ -33,7 +33,7 @@ a PR lands (or removes) the code that realizes an ADR, update that ADR's
 
 | ADR | Title | Status | Implementation summary |
 |-----|-------|--------|------------------------|
-| [001](ADR-001-ros-distro.md) | ROS 2 Distribution | Implemented | `ROS_DISTRO=kilted` / `GZ_RELEASE=ionic` in `compose.yaml` |
+| [001](ADR-001-ros-distro.md) | ROS 2 Distribution | Implemented | Kilted baseline; Gazebo selection updated by [012](ADR-012-gazebo-version-selection.md) |
 | [002](ADR-002-proxy.md) | Reverse Proxy | Implemented | `services/proxy/nginx.conf` single ingress |
 | [003](ADR-003-terminal.md) | Terminal Transport | Implemented | `services/ros` ttyd 1.7.7 + tmux |
 | [004](ADR-004-frontend.md) | Frontend & Window Manager | Implemented | `services/frontend` Svelte + golden-layout 2.6.0 |
@@ -44,6 +44,7 @@ a PR lands (or removes) the code that realizes an ADR, update that ADR's
 | [009](ADR-009-display-transport.md) | Simulator Display Transport & GPU Rejection | Implemented | Gazebo via gzweb (`services/gazebo` WebsocketServer → `services/gazebo/client` Three.js client run as the `gzweb-client` service, `/gzweb/` + `/gzweb/ws/`); Turtlesim via noVNC (`services/turtlesim`, `/sim/turtlesim/novnc/`); GPU rejected for interactive path; retired `simulator`+`vnc` noVNC-for-Gazebo path |
 | [010](ADR-010-persistence.md) | Persistence & Volume Strategy | Partially implemented | editor volumes done; server-side config store (Theme C) done via `control` GET/PUT `/config/settings` → `control-data` volume; backup/restore (AE-R2) & migration (AE-O2) pending |
 | [011](ADR-011-release-signing.md) | Release Artifact Signing | Implemented | `release.yml` keyless image attestations + `cosign` bundle signatures (new-bundle-format) + `verify-signing` gate; `install.sh` verifies in-bundle signature (issue #15) |
+| [012](ADR-012-gazebo-version-selection.md) | Gazebo Version Selection | Implemented | ROS-based Gazebo image; distribution defaults and explicit supported pairs |
 
 ## Adding a new ADR
 
