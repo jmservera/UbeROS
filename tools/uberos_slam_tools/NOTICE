@@ -1,0 +1,19 @@
+This package contains code ported from remrob-slam-lab (MIT License).
+
+Ported files:
+- uberos_slam_tools/tum.py         <- scripts/tum.py
+- uberos_slam_tools/eval_slam.py   <- scripts/eval_slam.py
+- uberos_slam_tools/pose_logger.py <- scripts/pose_logger.py
+- uberos_slam_tools/gt_logger.py   <- scripts/gt_logger.py
+- uberos_slam_tools/scan_logic.py  <- scripts/scan_logic.py
+- uberos_slam_tools/wander.py      <- scripts/wander.py
+- test/test_eval_slam.py           <- tests/test_eval_slam.py
+- test/test_eval_slam_edge.py      <- tests/test_eval_slam_edge.py
+- test/test_eval_slam_evo.py       <- tests/test_eval_slam_evo.py
+- test/test_tum.py                <- tum checks from tests/test_ros_logic.py
+- test/test_scan_logic.py         <- scan_logic checks from tests/test_ros_logic.py
+
+Source checkout: C:\embedded\remrob-slam-lab
+Upstream base:   unitartu-remrob/remrob-docker (pinned commit in remrob build.sh)
+
+Both the original project and this package are distributed under the MIT License.

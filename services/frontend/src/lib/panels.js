@@ -1,5 +1,7 @@
 // Use ESM named import for Topic from roslib v2.x instead of the legacy bundle.
 import { Topic } from 'roslib';
+import { mount, unmount } from 'svelte';
+import SlamLabPanel from './SlamLabPanel.svelte';
 import { onRosStatus, startRos } from './ros.js';
 
 // Panel content builders for the Golden Layout window manager.
@@ -71,6 +73,14 @@ export const PANEL_DEFS = {
     // Native pop-out serializes the component config and rebuilds it via the
     // factory in the child window, so the non-iframe ROS Status panel pops out
     // and re-docks like the rest (FR-A3).
+    popout: true,
+    singleton: true,
+  },
+  'slam-lab': {
+    componentType: 'slam-lab',
+    title: 'SLAM Lab',
+    // services/experiment API 를 직접 사용하는 네이티브 Svelte 패널
+    // (실험 시작/중지, 지표, 실행 이력, bag 재평가).
     popout: true,
     singleton: true,
   },
@@ -169,6 +179,13 @@ export function buildEditorPanel(el) {
   el.appendChild(makeIframe(PANEL_DEFS.editor.url));
 }
 
+// SLAM Lab 패널: services/experiment API 를 직접 호출하는 Svelte 컴포넌트.
+// Golden Layout 이 패널을 파괴할 때(팝아웃/도크백/닫기) unmount 한다.
+export function buildSlamLabPanel(el) {
+  const app = mount(SlamLabPanel, { target: el });
+  return () => unmount(app);
+}
+
 // Returns a cleanup function that removes the onRosStatus listener and
 // unsubscribes the active /rosout topic. The caller (GL unbind handler) must
 // invoke it when the panel is torn down — e.g. on pop-out or dock-back — to
@@ -179,7 +196,7 @@ export function buildRosStatusPanel(el) {
 
   const header = document.createElement('div');
   header.innerHTML =
-    '<span class="status-dot warn"></span><strong>ROS bridge</strong>: <span id="ros-state">connecting…</span>';
+    '<span class="status-dot warn"></span><strong>ROS bridge</strong>: <span id="ros-state">connecting…</span> <span id="ros-count" class="ros-count"></span>';
 
   const nodesTitle = document.createElement('p');
   nodesTitle.innerHTML = '<strong>Nodes</strong>';
@@ -198,11 +215,28 @@ export function buildRosStatusPanel(el) {
 
   const dot = header.querySelector('.status-dot');
   const stateText = header.querySelector('#ros-state');
+  const countText = header.querySelector('#ros-count');
   const logLines = [];
 
   // Track the active /rosout subscription so we can unsubscribe it when the
   // connection drops and reconnects, and when the panel is destroyed.
   let currentRosout = null;
+  // Periodic node-list refresh while connected (rosapi may come up after us).
+  let nodeTimer = null;
+
+  const refreshNodes = (ros) => {
+    ros.getNodes(
+      (nodes) => {
+        nodesList.textContent = nodes.length ? nodes.join('\n') : '(none)';
+        countText.textContent = `· ${nodes.length} nodes`;
+      },
+      () => {
+        nodesList.textContent =
+          '(노드 조회 실패 — rosapi 서비스(/rosapi/nodes)가 응답하지 않습니다)';
+        countText.textContent = '· node query failed';
+      }
+    );
+  };
 
   const unsubStatus = onRosStatus(({ status, ros }) => {
     stateText.textContent = status;
@@ -216,14 +250,9 @@ export function buildRosStatusPanel(el) {
         currentRosout = null;
       }
 
-      ros.getNodes(
-        (nodes) => {
-          nodesList.textContent = nodes.length ? nodes.join('\n') : '(none)';
-        },
-        () => {
-          nodesList.textContent = '(node query failed)';
-        }
-      );
+      if (nodeTimer) clearInterval(nodeTimer);
+      refreshNodes(ros);
+      nodeTimer = setInterval(() => refreshNodes(ros), 5000);
 
       const rosout = new Topic({
         ros,
@@ -238,11 +267,18 @@ export function buildRosStatusPanel(el) {
           .join('');
       });
       currentRosout = rosout;
+    } else if (nodeTimer) {
+      clearInterval(nodeTimer);
+      nodeTimer = null;
     }
   });
 
   return () => {
     unsubStatus();
+    if (nodeTimer) {
+      clearInterval(nodeTimer);
+      nodeTimer = null;
+    }
     if (currentRosout) {
       currentRosout.unsubscribe();
       currentRosout = null;

@@ -202,7 +202,7 @@ jobs:
           cp release-input/compose.release.yaml "${bundle}/"
           cp compose.override.gpu.yaml compose.override.intel.yaml compose.override.wsl.yaml "${bundle}/"
           cp install.sh .env.template RELEASE_NOTES.md "${bundle}/"
-          git archive --format=tar HEAD -- config/nginx simulation \
+          git archive --format=tar HEAD -- config/nginx simulation tools/uberos_slam_tools services/experiment \
             | tar -x -C "${bundle}"
           printf '%s\n' "${VERSION}" > "${bundle}/VERSION"
           (
@@ -284,6 +284,8 @@ jobs:
             test -d "${bundle}/config/nginx"
             test -d "${bundle}/simulation/models"
             test -d "${bundle}/simulation/worlds"
+            test -f "${bundle}/tools/uberos_slam_tools/package.xml"
+            test -f "${bundle}/services/experiment/server.py"
             (cd "${bundle}" && sha256sum --check checksums.txt)
           done
 

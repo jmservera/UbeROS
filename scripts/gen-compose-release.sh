@@ -90,7 +90,7 @@ guard_unpinned() {
 # the extracted bundle then resolves it exactly like a source checkout does.
 # Keep this list in sync with the bundle manifest in
 # docs/prds/004-uberos-release-packaging.md.
-BUNDLED_PATHS='./simulation ./config/nginx'
+BUNDLED_PATHS='./simulation ./config/nginx ./tools/uberos_slam_tools ./services/experiment'
 
 # A release bundle ships no source tree, so any host-relative bind mount that is
 # NOT part of the bundle resolves to a path that does not exist after

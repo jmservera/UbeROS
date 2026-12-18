@@ -217,7 +217,7 @@ stays clean during normal use.
 ### 7.3 Theme C — Release bundle
 | FR ID | Requirement | Goals | Priority | Acceptance | BR |
 |-------|-------------|-------|----------|-----------|----|
-| FR-C1 | The bundle is self-contained: `compose.release.yaml`, GPU overlays, `install.sh`, `.env.template`, `checksums.txt`, `RELEASE_NOTES.md`, `VERSION`, plus every path `compose.release.yaml` bind-mounts (`simulation/`, `config/nginx/`). | G-001 | Must | Extracting the bundle yields all items; no repo checkout is needed; `gen-compose-release.sh` fails on any bind mount outside this manifest. | BR-004 |
+| FR-C1 | The bundle is self-contained: `compose.release.yaml`, GPU overlays, `install.sh`, `.env.template`, `checksums.txt`, `RELEASE_NOTES.md`, `VERSION`, plus every path `compose.release.yaml` bind-mounts (`simulation/`, `config/nginx/`, `tools/uberos_slam_tools/`, `services/experiment/`). | G-001 | Must | Extracting the bundle yields all items; no repo checkout is needed; `gen-compose-release.sh` fails on any bind mount outside this manifest. | BR-004 |
 | FR-C2 | The bundle carries no secrets. | G-002 | Must | Inspection shows only committed-default configuration, no credentials. | BR-004 |
 | FR-C3 | A `VERSION` file records the exact release version. | G-007 | Should | `VERSION` equals the Git-tag version. | BR-012 |
 
@@ -317,6 +317,8 @@ stays clean during normal use.
 | `VERSION` | Exact release version |
 | `simulation/` | Default Gazebo worlds and models, bind-mounted read-only by the `gazebo` service |
 | `config/nginx/` | Optional basic-auth directory (`.htpasswd`), bind-mounted read-only by the `proxy` service |
+| `tools/uberos_slam_tools/` | SLAM toolkit ROS package, bind-mounted read-only at `/ros_ws/src/uberos_slam_tools` by the `ros` service |
+| `services/experiment/` | SLAM experiment API (start/stop/status) started by the `ros` entrypoint |
 
 ### Control-plane API addition
 | Method | Path | Purpose |

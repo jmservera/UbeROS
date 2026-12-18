@@ -117,6 +117,11 @@ jobs:
           done
           exit $fail
 
+      - name: Test experiment API error paths
+        # stdlib-only unittest for services/experiment/server.py (no Docker, no
+        # ROS): 404/409/413/400 contracts, duration clamp and status shape.
+        run: python3 services/experiment/test_server.py
+
   # ── Job 2: Build gate — validate compose config + build all images ─────
   # This is the lightweight "build" half of "lint + build for any PR". It does
   # NOT start the stack or run live tests — that is ci-integration.yml's job.
@@ -131,3 +136,35 @@ jobs:
 
       - name: Build images
         run: docker compose build
+
+      - name: Test SLAM toolkit package
+        # Unit tests for the app-shipped ROS package (tools/uberos_slam_tools).
+        # Runs inside the ROS image just built, without starting the stack.
+        # --entrypoint bash: the image entrypoint starts rosbridge and ignores
+        # the command, so it must be bypassed for a one-shot test run.
+        run: |
+          docker run --rm --entrypoint bash -e PYTHONDONTWRITEBYTECODE=1 \
+            -e PYTHONPATH=/pkg \
+            -v "$PWD/tools/uberos_slam_tools:/pkg:ro" uberos-ros:latest -lc '
+              source /opt/ros/$ROS_DISTRO/setup.bash
+              cd /pkg
+              for test in test/test_eval_slam.py test/test_eval_slam_edge.py \
+                          test/test_tum.py test/test_scan_logic.py \
+                          test/test_gt_logger.py test/test_bag_eval.py \
+                          test/test_bag_eval_integration.py; do
+                echo "::group::$test"
+                python3 "$test"
+                echo "::endgroup::"
+              done
+            '
+
+      - name: Test eval_slam against evo
+        # evo is not a runtime dependency; install it ad hoc on the disposable
+        # runner to cross-check the ATE/RPE math. The test SKIPs when evo is
+        # missing, so require the OK marker instead of trusting the exit code.
+        env:
+          PYTHONPATH: tools/uberos_slam_tools
+        run: |
+          python3 -m pip install --quiet --break-system-packages evo
+          python3 tools/uberos_slam_tools/test/test_eval_slam_evo.py | tee evo.log
+          grep -q EVAL_EVO_TEST_OK evo.log

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UbeROS로 첫 ROS 2 프로젝트 만들기 — 초보자 실습 가이드</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 1.2rem 4rem;
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+    background: #0f1115; color: #d7dde5; line-height: 1.7;
+  }
+  header.hero {
+    max-width: 1000px; margin: 0 auto; padding: 3rem 0 1rem;
+    border-bottom: 1px solid #232a35;
+  }
+  header.hero h1 { margin: 0 0 .4rem; font-size: 2rem; color: #f2f6fb; }
+  header.hero p { margin: 0; color: #8b97a8; }
+  main { max-width: 1000px; margin: 0 auto; }
+  section { padding-top: 2.4rem; }
+  h2 { font-size: 1.4rem; color: #f2f6fb; border-left: 4px solid #4f9cf9; padding-left: .6rem; }
+  h3 { font-size: 1.1rem; color: #cfe2ff; margin-top: 1.8rem; }
+  h4 { font-size: 1rem; color: #a9c7ea; margin: 1.2rem 0 .4rem; }
+  a { color: #6fb3ff; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .93rem; }
+  th, td { border: 1px solid #263042; padding: .45rem .65rem; text-align: left; vertical-align: top; }
+  th { background: #161c26; color: #cfe2ff; }
+  tr:nth-child(even) td { background: #121721; }
+  code { background: #1a212d; border: 1px solid #263042; border-radius: 4px; padding: 0 .3rem; font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
+  pre {
+    background: #0a0d12; border: 1px solid #263042; border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; font-size: .88rem; line-height: 1.55;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .callout { border-left: 4px solid #4f9cf9; background: #131a24; padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; }
+  .callout.warn { border-color: #f0b429; }
+  .callout.danger { border-color: #e5534b; }
+  .callout.ok { border-color: #57d38c; }
+  .callout strong { color: #f2f6fb; }
+  .exercise {
+    border: 1px solid #263042; border-radius: 10px; padding: 1rem 1.2rem;
+    margin: 1.4rem 0; background: #11161f;
+  }
+  .exercise > h3 { margin-top: 0; color: #a6e3a1; }
+  .tag { display: inline-block; font-size: .72rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid #2f3b4f; color: #9fb3cc; margin-left: .4rem; vertical-align: middle; }
+  nav.toc { background: #131822; border: 1px solid #232a35; border-radius: 10px; padding: 1rem 1.4rem; margin-top: 1.6rem; }
+  nav.toc ol { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  .tree { font-family: Consolas, monospace; font-size: .88rem; line-height: 1.5; }
+  footer { max-width: 1000px; margin: 3rem auto 0; padding-top: 1.2rem; border-top: 1px solid #232a35; color: #7d899a; font-size: .9rem; }
+  @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>UbeROS로 첫 ROS 2 프로젝트 만들기</h1>
+  <p>브라우저만으로 로봇 소프트웨어를 만들고, 움직이고, 측정하는 초보자 실습 가이드</p>
+</header>
+
+<main>
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#goal">무엇을 만들게 되나</a></li>
+    <li><a href="#concepts">필수 개념 10분 정리</a></li>
+    <li><a href="#ready">준비: 환경 확인</a></li>
+    <li><a href="#tour">UbeROS 화면 둘러보기</a></li>
+    <li><a href="#ex1">실습 1: ROS 2와 대화하기</a></li>
+    <li><a href="#ex2">실습 2: 나만의 첫 패키지</a></li>
+    <li><a href="#ex3">실습 3: 로봇 움직이기</a></li>
+    <li><a href="#ex4">실습 4: SLAM 실험과 지표</a></li>
+    <li><a href="#ex5">실습 5: bag 재평가로 비교</a></li>
+    <li><a href="#trouble">자주 막히는 지점</a></li>
+    <li><a href="#glossary">용어 사전</a></li>
+    <li><a href="#next">다음 과제</a></li>
+  </ol>
+</nav>
+
+<!-- ===================================================================== -->
+<section id="goal">
+<h2>1. 무엇을 만들게 되나 <span class="tag">약 40분</span></h2>
+<p>이 가이드를 끝내면 다음을 스스로 할 수 있습니다.</p>
+<ul>
+  <li>브라우저에서 ROS 2 터미널·코드 편집기를 열고 사용한다.</li>
+  <li><strong>내 첫 ROS 2 패키지</strong>(<code>my_first_ros</code>)를 만들고 빌드·실행한다.</li>
+  <li>로봇을 움직이는 노드를 작성하고 센서 토픽을 관찰한다.</li>
+  <li>SLAM Lab으로 실험을 돌리고 <strong>ATE/RPE</strong> 지표를 읽는다.</li>
+  <li>저장된 bag을 <strong>오프라인 재평가</strong>해 조건을 바꿔 비교한다.</li>
+</ul>
+<div class="callout">
+  <strong>필요한 것:</strong> Windows PC + 브라우저. UbeROS 스택이 실행 중이어야 합니다.
+  프로그래밍 경험이 조금 있으면 충분하고, ROS 경험은 필요 없습니다.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="concepts">
+<h2>2. 필수 개념 10분 정리</h2>
+<table>
+  <tr><th>용어</th><th>비유</th><th>설명</th></tr>
+  <tr><td><strong>노드(Node)</strong></td><td>한 가지 일을 하는 직원</td><td>실행 중인 프로그램 하나. 예: 센서 읽기, 바퀴 제어.</td></tr>
+  <tr><td><strong>토픽(Topic)</strong></td><td>방송 채널</td><td>노드가 메시지를 주고받는 통로. 예: <code>/scan</code>(라이다), <code>/cmd_vel</code>(속도 명령).</td></tr>
+  <tr><td><strong>메시지(Message)</strong></td><td>방송 내용물</td><td>토픽으로 흐르는 데이터 형식. 예: <code>std_msgs/String</code>, <code>geometry_msgs/Twist</code>.</td></tr>
+  <tr><td><strong>서비스(Service)</strong></td><td>전화 문의</td><td>요청 → 응답 한 번짜리 통신.</td></tr>
+  <tr><td><strong>패키지(Package)</strong></td><td>프로젝트 폴더</td><td>노드·설정·실행 파일을 묶은 단위. 이 가이드에서 <code>my_first_ros</code>를 만듭니다.</td></tr>
+  <tr><td><strong>워크스페이스(Workspace)</strong></td><td>작업 공간</td><td>여러 패키지를 담는 폴더. 여기서는 <code>/ros_ws</code> (= PC의 <code>~/uberos-workspace</code>).</td></tr>
+  <tr><td><strong>colcon</strong></td><td>건설 현장 반장</td><td>워크스페이스 안의 패키지를 한 번에 빌드하는 도구.</td></tr>
+  <tr><td><strong>launch</strong></td><td>시나리오 대본</td><td>여러 노드를 한 번에 실행하는 설정. 예: 시뮬레이터 + Nav2 + SLAM.</td></tr>
+  <tr><td><strong>TF</strong></td><td>지도 좌표계</td><td>map → odom → base_footprint 처럼 좌표계 사이 관계. 로봇 위치 추적의 기반.</td></tr>
+  <tr><td><strong>SLAM</strong></td><td>지도 그리기</td><td>동시에 위치를 추정하고 지도를 만드는 것(예: slam_toolbox).</td></tr>
+  <tr><td><strong>bag</strong></td><td>블랙박스 녹화</td><td>토픽 메시지를 파일로 기록. 나중에 재생·재평가 가능.</td></tr>
+  <tr><td><strong>ATE / RPE</strong></td><td>시험 점수</td><td>추정 궤적이 실제(참조)와 얼마나 다른지 측정. ATE는 전체 위치 오차, RPE는 짧은 구간 상대 오차.</td></tr>
+</table>
+<p>ROS 2가 낯설다면 이 흐름만 기억하세요:</p>
+<pre><code>센서 노드 ──(/scan)──▶ SLAM 노드 ──(/map)──▶ 지도 저장
+     ▲                     │
+     └── 바퀴 제어 ◀─(/cmd_vel)── 내가 만든 노드</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ready">
+<h2>3. 준비: 환경 확인</h2>
+<p>UbeROS 스택이 실행 중인지 확인합니다. Windows 터미널(PowerShell)에서:</p>
+<pre><code>wsl -d Ubuntu -- bash -lc "docker ps --format \"table {{.Names}}\t{{.Status}}\""</code></pre>
+<p>9개 컨테이너가 모두 <code>healthy</code>로 보이면 준비 완료입니다.</p>
+<div class="callout warn">
+  <strong>스택이 꺼져 있다면:</strong> PowerShell에서 아래를 실행하세요.
+  <pre><code>wsl -d Ubuntu -- bash -lc "cd ~/projects/UbeROS &amp;&amp; docker compose -f compose.yaml -f compose.override.wsl.yaml up -d"</code></pre>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="tour">
+<h2>4. UbeROS 화면 둘러보기</h2>
+<p>브라우저에서 <a href="http://localhost:8080">http://localhost:8080</a>을 엽니다.</p>
+<table>
+  <tr><th>메뉴 / 패널</th><th>용도</th></tr>
+  <tr><td><strong>Terminal</strong></td><td>ROS 2 명령을 입력하는 터미널. 재접속해도 tmux 세션이 유지됩니다.</td></tr>
+  <tr><td><strong>Code Editor</strong></td><td>VS Code 기반 편집기. 워크스페이스(<code>/ros_ws/src</code>)를 직접 편집합니다.</td></tr>
+  <tr><td><strong>ROS Status</strong></td><td>rosbridge 연결 상태, 노드 목록, <code>/rosout</code> 로그.</td></tr>
+  <tr><td><strong>Simulators</strong></td><td>Gazebo(웹 3D), Turtlesim(원격 화면) 실행·중지.</td></tr>
+  <tr><td><strong>SLAM Lab</strong></td><td>TB3·Nav2·SLAM 실험을 시작/중지하고 지표를 봅니다.</td></tr>
+</table>
+<div class="callout">
+  <strong>패널 열기:</strong> 상단 <strong>Panels</strong> 메뉴를 클릭하고 원하는 항목을 선택합니다. 이미 열려 있으면 체크표시(☑)가 되고, 다시 클릭하면 닫힙니다.
+  패널을 최대화하려면 Golden Layout 헤더의 사각형 아이콘을, 새 창으로 분리하려면 팝아웃 아이콘을 사용하세요.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex1">
+<h2>5. 실습 1: ROS 2와 대화하기</h2>
+<div class="exercise">
+<h3>목표: 실행 중인 ROS 그래프를 관찰한다</h3>
+<p><strong>Terminal</strong> 패널을 열고 한 줄씩 실행하세요.</p>
+<h4>1) 지금 살아 있는 노드 보기</h4>
+<pre><code>ros2 node list</code></pre>
+<p>예상 출력(일부):</p>
+<pre><code>/rosapi
+/rosbridge_websocket
+/ros_gz_bridge
+/turtlesim</code></pre>
+<h4>2) 토픽 목록과 데이터 엿보기</h4>
+<pre><code>ros2 topic list
+ros2 topic echo /clock --once
+ros2 topic echo /turtle1/pose --once</code></pre>
+<p><code>/clock</code>은 시뮬레이션 시간, <code>/turtle1/pose</code>는 거북이의 위치·각도입니다. <code>--once</code>는 메시지 하나만 받고 종료합니다.</p>
+<h4>3) 노드의 속도 관찰</h4>
+<pre><code>ros2 topic hz /turtle1/pose
+# 확인 후 Ctrl+C
+</code></pre>
+<div class="callout ok">
+<strong>이해 포인트:</strong> 노드는 토픽으로 연결됩니다. <code>ros2 topic echo</code>도 하나의 노드가 되어 그 토픽을 "구독"하는 것입니다.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex2">
+<h2>6. 실습 2: 나만의 첫 패키지 만들기</h2>
+<div class="exercise">
+<h3>목표: /hello 토픽을 1초마다 발행하는 노드를 만들고 실행한다</h3>
+
+<h4>1) 폴더 구조 만들기 (Terminal)</h4>
+<pre><code>mkdir -p /ros_ws/src/my_first_ros/my_first_ros
+mkdir -p /ros_ws/src/my_first_ros/resource
+cd /ros_ws/src/my_first_ros</code></pre>
+
+<h4>2) 파일 6개 만들기 (Code Editor)</h4>
+<p><strong>Code Editor</strong> 패널을 열고 <code>/ros_ws/src/my_first_ros</code>를 펼칩니다. 각 파일을 새로 만들고 아래 내용을 붙여넣으세요.</p>
+
+<p><strong>① resource/my_first_ros</strong> (빈 파일)</p>
+
+<p><strong>② my_first_ros/__init__.py</strong> (빈 파일)</p>
+
+<p><strong>③ package.xml</strong></p>
+<pre><code>&lt;?xml version="1.0"?&gt;
+&lt;?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?&gt;
+&lt;package format="3"&gt;
+  &lt;name&gt;my_first_ros&lt;/name&gt;
+  &lt;version&gt;0.0.1&lt;/version&gt;
+  &lt;description&gt;UbeROS 입문 실습용 첫 ROS 2 패키지&lt;/description&gt;
+  &lt;maintainer email="you@example.com"&gt;you&lt;/maintainer&gt;
+  &lt;license&gt;MIT&lt;/license&gt;
+
+  &lt;buildtool_depend&gt;ament_python&lt;/buildtool_depend&gt;
+
+  &lt;exec_depend&gt;rclpy&lt;/exec_depend&gt;
+  &lt;exec_depend&gt;std_msgs&lt;/exec_depend&gt;
+  &lt;exec_depend&gt;geometry_msgs&lt;/exec_depend&gt;
+
+  &lt;export&gt;
+    &lt;build_type&gt;ament_python&lt;/build_type&gt;
+  &lt;/export&gt;
+&lt;/package&gt;</code></pre>
+
+<p><strong>④ setup.py</strong></p>
+<pre><code>from setuptools import find_packages, setup
+
+package_name = 'my_first_ros'
+
+setup(
+    name=package_name,
+    version='0.0.1',
+    packages=find_packages(exclude=['test']),
+    data_files=[
+        ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+    ],
+    install_requires=['setuptools'],
+    zip_safe=True,
+    maintainer='you',
+    maintainer_email='you@example.com',
+    description='UbeROS 입문 실습용 첫 ROS 2 패키지',
+    license='MIT',
+    tests_require=['pytest'],
+    entry_points={
+        'console_scripts': [
+            'hello_publisher = my_first_ros.hello_publisher:main',
+            'drive_circle = my_first_ros.drive_circle:main',
+        ],
+    },
+)</code></pre>
+
+<p><strong>⑤ setup.cfg</strong></p>
+<pre><code>[develop]
+script_dir=$base/lib/my_first_ros
+[install]
+install_scripts=$base/lib/my_first_ros</code></pre>
+
+<p><strong>⑥ my_first_ros/hello_publisher.py</strong></p>
+<pre><code>import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class HelloPublisher(Node):
+    def __init__(self):
+        super().__init__('hello_publisher')
+        self.publisher = self.create_publisher(String, '/hello', 10)
+        self.count = 0
+        self.create_timer(1.0, self.on_timer)
+
+    def on_timer(self):
+        msg = String()
+        msg.data = f'안녕하세요 ROS 2! ({self.count})'
+        self.publisher.publish(msg)
+        self.get_logger().info(f'발행: {msg.data}')
+        self.count += 1
+
+
+def main():
+    rclpy.init()
+    node = HelloPublisher()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()</code></pre>
+
+<h4>3) 빌드하기 (Terminal)</h4>
+<pre><code>cd /ros_ws
+colcon build --symlink-install --packages-select my_first_ros
+source install/setup.bash</code></pre>
+<p>예상 출력:</p>
+<pre><code>Starting &gt;&gt;&gt; my_first_ros
+Finished &lt;&lt;&lt; my_first_ros [2.48s]
+
+Summary: 1 package finished [2.78s]</code></pre>
+
+<h4>4) 실행하고 확인하기</h4>
+<p>터미널 <strong>2개</strong>를 엽니다(터미널 패널의 <code>+</code> 버튼). 첫 번째에서 노드를 실행:</p>
+<pre><code>ros2 run my_first_ros hello_publisher</code></pre>
+<p>두 번째 터미널에서 구독:</p>
+<pre><code>ros2 topic echo /hello</code></pre>
+<p>예상 출력:</p>
+<pre><code>data: 안녕하세요 ROS 2! (3)
+---</code></pre>
+<p>확인 후 두 터미널 모두 <code>Ctrl+C</code>로 종료합니다.</p>
+
+<div class="callout">
+  <strong>무슨 일이 일어난 걸까?</strong>
+  <ul>
+    <li><code>Node</code>를 상속한 클래스가 하나의 노드가 됩니다(이름: <code>hello_publisher</code>).</li>
+    <li><code>create_publisher(String, '/hello', 10)</code>: <code>/hello</code> 채널에 문자열을 보내는 발행자. 마지막 숫자 10은 메시지 대기열 크기(QoS)입니다.</li>
+    <li><code>create_timer(1.0, ...)</code>: 1초마다 <code>on_timer</code> 실행.</li>
+    <li><code>entry_points</code> 덕분에 <code>ros2 run my_first_ros hello_publisher</code>로 실행됩니다.</li>
+  </ul>
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex3">
+<h2>7. 실습 3: 로봇 움직이기</h2>
+<div class="exercise">
+<h3>목표: TurtleBot3 시뮬레이터를 직접 띄우고 내 노드로 주행한다</h3>
+<div class="callout warn">
+  <strong>먼저 알아두기:</strong> 여기서는 <strong>실험용 시뮬레이터</strong>(ROS 컨테이너 내부, Gazebo Harmonic)를 직접 실행합니다.
+  화면 오른쪽 위의 <strong>Simulators</strong> 메뉴(웹 3D 뷰)는 별도의 Gazebo(Ionic) 서비스라서 이 실험용 로봇과 연결되지 않습니다.
+  이 실습은 로봇을 <strong>헤드리스</strong>로 움직이고 토픽으로 확인합니다.
+</div>
+
+<h4>1) 실험용 시뮬레이터 실행 (터미널 A)</h4>
+<p>UbeROS 스택과 격리하기 위해 도메인을 77로 바꾸고 실행합니다.</p>
+<pre><code>unset ROS_DISCOVERY_SERVER FASTDDS_DEFAULT_PROFILES_FILE
+export ROS_DOMAIN_ID=77
+source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+ros2 launch nav2_bringup tb3_simulation_launch.py \
+  slam:=True use_rviz:=False headless:=True \
+  world:=/ros_ws/src/uberos_slam_tools/worlds/tb3_sandbox_gt.sdf.xacro</code></pre>
+
+<h4>2) 움직이는 노드 추가 (터미널 B)</h4>
+<p>Code Editor에서 <strong>my_first_ros/drive_circle.py</strong>를 만듭니다.</p>
+<pre><code>import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.node import Node
+
+
+class DriveCircle(Node):
+    def __init__(self):
+        super().__init__('drive_circle')
+        self.publisher = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.create_timer(0.1, self.on_timer)
+
+    def on_timer(self):
+        msg = Twist()
+        msg.linear.x = 0.15   # 앞으로 0.15 m/s
+        msg.angular.z = 0.5   # 초당 0.5 rad 회전
+        self.publisher.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = DriveCircle()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.publisher.publish(Twist())  # 정지
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()</code></pre>
+<p>빌드 후 실행 (터미널 B, 터미널 A와 <strong>같은 도메인 77</strong>이어야 함):</p>
+<pre><code>export ROS_DOMAIN_ID=77
+cd /ros_ws
+colcon build --symlink-install --packages-select my_first_ros
+source install/setup.bash
+ros2 run my_first_ros drive_circle</code></pre>
+
+<h4>3) 관찰하기 (터미널 B 두 번째 창 또는 새 터미널)</h4>
+<pre><code>export ROS_DOMAIN_ID=77
+source /opt/ros/jazzy/setup.bash
+ros2 topic echo /odom --once
+ros2 topic echo /scan --once | head -20
+ros2 topic echo /map --field info --once</code></pre>
+<p>로봇이 원을 그리며 돌면 <code>/odom</code> 위치가 변하고 SLAM이 <code>/map</code>을 점점 키웁니다.</p>
+
+<h4>4) 지도 저장하기</h4>
+<pre><code>ros2 run nav2_map_server map_saver_cli -f /ros_ws/results/my_map \
+  --ros-args -p use_sim_time:=true</code></pre>
+<p><code>/ros_ws/results/my_map.pgm</code>과 <code>my_map.yaml</code>이 생성됩니다.</p>
+
+<h4>5) 정리</h4>
+<p>터미널 B의 <code>drive_circle</code>을 <code>Ctrl+C</code>로 멈추고, 터미널 A의 시뮬레이터도 <code>Ctrl+C</code>로 종료합니다.</p>
+<div class="callout ok">
+  <strong>이해 포인트:</strong> 내 노드는 <code>/cmd_vel</code>에 속도 명령을 보내기만 하고, 실제 바퀴·물리·센서는 시뮬레이터가 담당합니다. SLAM은 <code>/scan</code>과 TF로 지도를 만듭니다.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex4">
+<h2>8. 실습 4: SLAM 실험과 지표 읽기</h2>
+<div class="exercise">
+<h3>목표: SLAM Lab으로 실험을 실행하고 ATE/RPE를 해석한다</h3>
+<ol>
+  <li><strong>Panels → SLAM Lab</strong> 패널을 엽니다.</li>
+  <li>길이(초)에 <code>30</code>을 입력하고 <strong>Start</strong>를 누릅니다.</li>
+  <li>상태가 <code>running</code> → <code>finished</code>로 바뀔 때까지 기다립니다(기동 포함 약 1~2분).</li>
+  <li>표시된 지표를 확인합니다.</li>
+</ol>
+<h4>지표 해석</h4>
+<table>
+  <tr><th>지표</th><th>의미</th><th>좋은 방향</th></tr>
+  <tr><td><code>matched_poses</code></td><td>추정/참조 궤적에서 시간이 맞는 포즈 쌍 수</td><td>많을수록 통계적으로 안정</td></tr>
+  <tr><td><code>ate_rmse_m</code></td><td>정렬 후 위치 오차의 제곱평균제곱근 [m]</td><td>낮을수록 좋음 (0.02m 내외가 양호)</td></tr>
+  <tr><td><code>rpe_trans_rmse_m</code></td><td>1초 구간 상대 이동 오차 [m]</td><td>낮을수록 좋음</td></tr>
+  <tr><td><code>rpe_rot_rmse_deg</code></td><td>1초 구간 상대 회전 오차 [deg]</td><td>낮을수록 좋음</td></tr>
+  <tr><td><code>align_theta_deg</code>, <code>align_tx/ty</code></td><td>추정 궤적을 참조에 맞춘 정렬 변환</td><td>참고값</td></tr>
+</table>
+<div class="callout">
+  <strong>왜 정렬하는가?</strong> SLAM 지도는 시작점이 원점이고 Gazebo GT는 다른 좌표계일 수 있습니다. ATE는 두 궤적을 가장 잘 겹치도록 회전·이동한 뒤 남는 오차를 측정합니다.
+</div>
+<h4>실행 이력에서 재평가</h4>
+<p>패널의 실행 이력에서 각 실행 옆 <strong>bag 재평가</strong> 버튼을 누르면 저장된 bag으로 지표를 다시 계산합니다. 옆에 <code>offline ATE</code>가 추가로 표시됩니다.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex5">
+<h2>9. 실습 5: bag 재평가로 조건 비교</h2>
+<div class="exercise">
+<h3>목표: 같은 데이터, 다른 평가 파라미터로 비교한다</h3>
+<p>이전 실험이 하나 이상 있어야 합니다. Terminal에서:</p>
+<pre><code>source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+
+# 실행 ID 확인
+curl -s http://localhost:8080/experiment/api/results | head -c 300
+
+# 기본 파라미터(delta=1.0)로 재평가
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d1 \
+  --gt /results/&lt;RUN_ID&gt;/gt.tum --delta 1.0
+
+# 더 짧은 구간(delta=0.5)으로 재평가
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d05 \
+  --gt /results/&lt;RUN_ID&gt;/gt.tum --delta 0.5</code></pre>
+<p><code>offline-d1/metrics.md</code>와 <code>offline-d05/metrics.md</code>의 <code>rpe_trans_rmse_m</code>를 비교해 보세요. 구간이 짧을수록 드리프트가 덜 누적되어 값이 달라집니다.</p>
+<div class="callout ok">
+<strong>이해 포인트:</strong> 같은 데이터라도 평가 조건이 다르면 숫자가 달라집니다. 그래서 실험을 비교할 때는 조건을 함께 기록해야 합니다.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="trouble">
+<h2>10. 자주 막히는 지점</h2>
+<table>
+  <tr><th>증상</th><th>원인</th><th>해결</th></tr>
+  <tr><td><code>my_first_ros: command not found</code></td><td>빌드 후 환경을 source하지 않음</td><td><code>source /ros_ws/install/setup.bash</code> 후 다시 실행</td></tr>
+  <tr><td>로봇이 내 <code>/cmd_vel</code>을 못 받음</td><td>시뮬레이터와 다른 ROS 도메인</td><td>두 터미널 모두 <code>export ROS_DOMAIN_ID=77</code></td></tr>
+  <tr><td><code>ros2 topic echo</code>가 아무것도 안 보여줌</td><td>발행자가 없거나 도메인 불일치</td><td><code>ros2 topic list</code>로 확인, 터미널마다 도메인 확인</td></tr>
+  <tr><td>SLAM Lab Start가 409</td><td>이미 실행 중</td><td>Stop 후 재시도</td></tr>
+  <tr><td>Start가 409 "워크스페이스가 빌드되지 않았습니다"</td><td>colcon install 없음</td><td><code>cd /ros_ws &amp;&amp; colcon build --symlink-install --packages-select uberos_slam_tools</code></td></tr>
+  <tr><td>실험이 느림 / 프로세스 강제 종료</td><td>다른 시뮬레이터와 자원 경합</td><td>Gazebo 서비스 중지, 여유 메모리 확인, 필요 시 <code>wsl --shutdown</code></td></tr>
+  <tr><td>ROS Status 노드가 "node query failed"</td><td>rosapi 서비스 미응답</td><td>잠시 후 자동 갱신됨. 지속되면 <code>docker compose restart ros</code></td></tr>
+  <tr><td>터미널이 멈춘 것 같음</td><td>장시간 실행 명령</td><td><code>Ctrl+C</code>, 새 터미널은 <code>+</code> 버튼</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="glossary">
+<h2>11. 용어 사전</h2>
+<table>
+  <tr><th>용어</th><th>설명</th></tr>
+  <tr><td>ament_python</td><td>Python으로 작성한 ROS 2 패키지 빌드 형식</td></tr>
+  <tr><td>colcon</td><td>워크스페이스 빌드 도구 (<code>colcon build</code>)</td></tr>
+  <tr><td>DDS</td><td>ROS 2의 통신 미들웨어 (발견·전송)</td></tr>
+  <tr><td>Discovery Server</td><td>멀티캐스트 대신 중앙 서버로 노드를 발견하는 방식 (UbeROS 기본)</td></tr>
+  <tr><td>ROS_DOMAIN_ID</td><td>같은 PC에서 그래프를 분리하는 번호. UbeROS 스택 42, 실험 77</td></tr>
+  <tr><td>QoS</td><td>메시지 전달 품질 정책 (대기열 크기, 신뢰성 등)</td></tr>
+  <tr><td>TF / TF static</td><td>좌표계 변환 스트림</td></tr>
+  <tr><td>headless</td><td>화면 없이 서버만 실행</td></tr>
+  <tr><td>MCAP</td><td>rosbag2가 사용하는 기록 파일 형식</td></tr>
+  <tr><td>Umeyama 정렬</td><td>두 궤적을 회전·이동(스케일 없음)으로 맞추는 방법</td></tr>
+  <tr><td>ATE</td><td>Absolute Trajectory Error — 전체 경로의 절대 위치 오차</td></tr>
+  <tr><td>RPE</td><td>Relative Pose Error — 일정 구간 상대 오차</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="next">
+<h2>12. 다음 과제</h2>
+<ol>
+  <li><strong>회피 주행 노드:</strong> <code>/scan</code>의 전방 최소 거리를 보고 장애물이 가까우면 회전하도록 <code>drive_circle</code>을 수정해 보세요(힌트: <code>msg.ranges</code>, <code>angle_min</code>, <code>angle_increment</code>).</li>
+  <li><strong>파라미터 실험:</strong> <code>linear.x</code>·<code>angular.z</code>를 바꿔가며 ATE가 어떻게 변하는지 SLAM Lab으로 비교해 보세요.</li>
+  <li><strong>평가 조건 비교:</strong> 같은 bag을 <code>--delta</code> 0.5 / 1.0 / 2.0으로 재평가해 표로 정리해 보세요.</li>
+  <li><strong>지도 품질:</strong> 주행 속도가 빠를수록 지도가 어떻게 달라지나요? 저장된 <code>map.pgm</code>을 비교해 보세요.</li>
+  <li><strong>실제 remrob 랩:</strong> 물리 로봇·SLAM 데이터셋이 필요하면 <code>C:\embedded\remrob-slam-lab</code> 프로젝트를 참고하세요.</li>
+</ol>
+</section>
+
+</main>
+
+<footer>
+  UbeROS 초보자 실습 가이드 · 생성일 2026-12-08 · 예제 코드는 UberROS ROS 컨테이너(ROS 2 Jazzy)에서 빌드·실행 검증됨
+</footer>
+
+</body>
+</html>
