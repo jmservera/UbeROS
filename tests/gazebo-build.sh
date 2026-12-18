@@ -27,7 +27,23 @@ assert args["GZ_VENDOR_REF"] == "kilted", args
 '
 
 log="$(mktemp)"
-trap 'rm -f "${log}"' EXIT
+image="uberos-gazebo-build-test-$$:local"
+cleanup() {
+    rm -f "${log}"
+    if docker image inspect "${image}" >/dev/null 2>&1; then
+        docker image rm "${image}" >/dev/null
+    fi
+}
+trap cleanup EXIT
+
+docker build --progress=plain --build-arg ROS_DISTRO=kilted \
+    --build-arg GZ_RELEASE='' --tag "${image}" services/gazebo
+docker run --rm --network none --entrypoint bash "${image}" -c '
+    set -e
+    test "$(dpkg-query -W -f="\${db:Status-Status}" ros-kilted-ros-gz-bridge)" = installed
+    apt-cache policy >/dev/null
+    test -x /opt/ros/kilted/lib/ros_gz_bridge/parameter_bridge
+'
 
 if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
     --build-arg GZ_RELEASE=ionic services/gazebo >"${log}" 2>&1; then

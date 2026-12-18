@@ -22,35 +22,6 @@ RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare "${GAZEB
 RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}" \
     && rm /tmp/install-gazebo.sh
 
-# --- Theme E: ros_gz bridge (FR-E1/FR-E4/FR-E5) -------------------------------
-# The Gazebo `-full` base is NOT a ROS image, so add the packages.ros.org apt
-# repo (signed-by keyring, no apt-key) and install the ros_gz BRIDGE only.
-#
-# We install `ros-${ROS_DISTRO}-ros-gz-bridge` rather than the full `ros-gz`
-# metapackage on purpose (FR-E5): the bridge is the ONLY ros_gz component this
-# container runs, and it depends solely on the gz-transport/gz-msgs stack for
-# the PINNED Gazebo release — which the kilted<->ionic pairing makes identical
-# to the Gazebo already in the base image, so apt resolves ONE Gazebo version
-# and never pulls a second. The full metapackage would drag in ros_gz_sim /
-# ros_gz_image (a redundant sim launcher + camera-render deps) that this
-# headless, client-rendered path does not need. Keep ROS_DISTRO<->GZ_RELEASE
-# pinned to kilted<->ionic (FR-E5); changing one without the other can pull a
-# mismatched Gazebo.
-RUN . /etc/os-release \
-    && UBUNTU_CODENAME="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}" \
-    && test -n "${UBUNTU_CODENAME}" \
-    && curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
-        | gpg --dearmor -o /usr/share/keyrings/ros-archive-keyring.gpg \
-    # NOTE: HTTP is intentional here. In this environment the HTTPS endpoint
-    # fails certificate principal validation (`SEC_E_WRONG_PRINCIPAL`), while
-    # HTTP works reliably for apt index retrieval.
-    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu ${UBUNTU_CODENAME} main" \
-        > /etc/apt/sources.list.d/ros2.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ros-${ROS_DISTRO}-ros-gz-bridge \
-    && rm -rf /var/lib/apt/lists/*
-
 # ROS_DISCOVERY_SERVER and ROS_DOMAIN_ID are supplied by compose so the bridge
 # joins the ROS graph over unicast (FR-E3/FR-E4, RISK-4).
 
