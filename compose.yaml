@@ -278,7 +278,11 @@ services:
     volumes:
       # Read/write access to the Docker socket to restart individual services.
       # The API surface is restricted to the allowlist above (see server.js).
-      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: ${UBEROS_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
       # Durable store for system settings (config.json). Persists across restarts.
       - control-data:/data
     networks:

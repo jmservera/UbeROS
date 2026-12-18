@@ -20,6 +20,7 @@ set -eu
 # The installer reads UBEROS_WORKSPACE from the environment. Clear it so the
 # results do not depend on whatever the developer happens to have exported.
 unset UBEROS_WORKSPACE || true
+unset UBEROS_DOCKER_SOCKET || true
 
 REPO="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "${REPO}"
@@ -301,6 +302,18 @@ cat > "${FAKE_BIN}/docker" <<EOF
 printf '%s\n' "\$*" >> "${DOCKER_LOG}"
 case "\$*" in
   'compose version') exit 0 ;;
+  'info --format {{json .SecurityOptions}}')
+    [ "\${TEST_DOCKER_INFO_FAIL:-0}" = 0 ] || exit 1
+    printf '%s\n' "\${TEST_DOCKER_SECURITY:-[]}"
+    ;;
+  'info --format {{.ID}}') printf '%s\n' test-daemon ;;
+  'context inspect'*)
+    printf '%s\n' "\${TEST_DOCKER_ENDPOINT:-unix:///var/run/docker.sock}"
+    ;;
+  *' run --rm --no-deps -T control node -e '*)
+    printf 'socket=%s\n' "\${UBEROS_DOCKER_SOCKET:-}" >> "${DOCKER_LOG}"
+    [ "\${TEST_SOCKET_FAIL:-0}" = 0 ] || exit 1
+    ;;
   *' config --services')
     printf '%s\n' discovery-server ros gazebo turtlesim editor frontend control proxy
     ;;
@@ -308,6 +321,173 @@ esac
 exit 0
 EOF
 chmod +x "${FAKE_BIN}/docker"
+
+printf '\n== Docker socket portability ==\n'
+SOCKET_ROOT="${SANDBOX}/sockets"
+SOCKET_WS="${SANDBOX}/socket-ws"
+mkdir -p "${SOCKET_ROOT}/services"
+cp install.sh .env.template "${SOCKET_ROOT}/"
+printf 'services: {}\n' > "${SOCKET_ROOT}/compose.yaml"
+
+# Rootful/Desktop bind paths are daemon-side, not client-side. This covers WSL
+# integration, Desktop Linux/macOS Unix endpoints, and Windows CLI endpoints.
+for endpoint in unix:///var/run/docker.sock \
+  unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock \
+  unix:///home/example/.docker/desktop/docker.sock \
+  unix:///Users/example/.docker/run/docker.sock \
+  npipe:////./pipe/docker_engine ssh://example-host; do
+  rm -f "${SOCKET_ROOT}/.env"
+  PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_ENDPOINT="${endpoint}" \
+    DOCKER_HOST="${endpoint}" DOCKER_CONTEXT='' \
+    sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate >/dev/null \
+    || fail "rootful/Desktop endpoint ${endpoint}"
+  grep -q '^UBEROS_DOCKER_SOCKET=/var/run/docker.sock$' "${SOCKET_ROOT}/.env" \
+    || fail "rootful/Desktop used its client socket as the bind source"
+done
+pass "rootful and Desktop keep the daemon-side standard socket"
+
+rm -f "${SOCKET_ROOT}/.env"
+: > "${DOCKER_LOG}"
+PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+  TEST_DOCKER_ENDPOINT=unix:///run/user/1234/docker.sock \
+  env -u DOCKER_HOST -u DOCKER_CONTEXT sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "rootless context detection"
+grep -q '^UBEROS_DOCKER_SOCKET=/run/user/1234/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "rootless context socket not persisted"
+grep -q 'run --rm --no-deps -T control node -e' "${DOCKER_LOG}" \
+  || fail "installer did not verify access inside the control image"
+pass "native rootless context socket is persisted and verified"
+
+rm -f "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+  DOCKER_HOST=unix:///custom/runtime/docker.sock env -u DOCKER_CONTEXT \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate >/dev/null \
+  || fail "rootless DOCKER_HOST detection"
+grep -q '^UBEROS_DOCKER_SOCKET=/custom/runtime/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "DOCKER_HOST socket not used"
+pass "rootless honors DOCKER_HOST"
+
+rm -f "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+  TEST_DOCKER_ENDPOINT=unix:///context/docker.sock DOCKER_CONTEXT=rootless-test \
+  DOCKER_HOST=unix:///ignored/docker.sock sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "context precedence"
+grep -q '^UBEROS_DOCKER_SOCKET=/context/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "DOCKER_HOST overrode DOCKER_CONTEXT"
+pass "DOCKER_CONTEXT takes precedence over DOCKER_HOST"
+
+# Explicit values survive re-runs; config overrides environment, which overrides
+# existing settings. Remote rootless Docker works only with an explicit path.
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "socket re-run"
+grep -q '^UBEROS_DOCKER_SOCKET=/context/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "existing socket setting was overwritten"
+PATH="${FAKE_BIN}:${PATH}" UBEROS_DOCKER_SOCKET=/remote/docker.sock \
+  TEST_DOCKER_SECURITY='["name=rootless"]' DOCKER_HOST=ssh://example-host \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate >/dev/null \
+  || fail "explicit remote rootless socket"
+grep -q '^UBEROS_DOCKER_SOCKET=/remote/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "environment did not override existing socket"
+printf 'UBEROS_DOCKER_SOCKET=/configured/docker.sock\n' > "${SANDBOX}/socket.conf"
+PATH="${FAKE_BIN}:${PATH}" UBEROS_DOCKER_SOCKET=/ignored/docker.sock \
+  sh "${SOCKET_ROOT}/install.sh" --config "${SANDBOX}/socket.conf" \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "socket config precedence"
+grep -q '^UBEROS_DOCKER_SOCKET=/configured/docker.sock$' "${SOCKET_ROOT}/.env" \
+  || fail "environment overrode config socket"
+pass "explicit socket overrides are preserved with config/environment precedence"
+
+for quote in '"' "'"; do
+  : > "${DOCKER_LOG}"
+  printf 'UBEROS_DOCKER_SOCKET=%s/run/user/1234/docker.sock%s\n' "${quote}" "${quote}" \
+    > "${SOCKET_ROOT}/.env"
+  PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+    --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "quoted socket path"
+  grep -Fxq 'socket=/run/user/1234/docker.sock' "${DOCKER_LOG}" \
+    || fail "quoted socket was not passed to Compose without quotes"
+  grep -Fxq "UBEROS_DOCKER_SOCKET=${quote}/run/user/1234/docker.sock${quote}" "${SOCKET_ROOT}/.env" \
+    || fail "quoted socket path was not preserved"
+  printf 'UBEROS_DOCKER_SOCKET=%s%s\n' "${quote}" "${quote}" > "${SOCKET_ROOT}/.env"
+  PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+    TEST_DOCKER_ENDPOINT=unix:///run/user/1234/docker.sock \
+    env -u DOCKER_HOST -u DOCKER_CONTEXT sh "${SOCKET_ROOT}/install.sh" -y \
+    --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "quoted empty socket"
+  grep -q '^UBEROS_DOCKER_SOCKET=/run/user/1234/docker.sock$' "${SOCKET_ROOT}/.env" \
+    || fail "quoted empty socket did not trigger rootless detection"
+done
+pass "quoted socket paths and empty values are handled"
+
+: > "${DOCKER_LOG}"
+printf '%s\n' 'UBEROS_DOCKER_SOCKET="/run/user/a\"b/docker.sock" # socket' \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "double-quoted escaped socket"
+grep -Fxq 'socket=/run/user/a"b/docker.sock' "${DOCKER_LOG}" \
+  || fail "double-quoted escape was not decoded"
+: > "${DOCKER_LOG}"
+printf '%s\n' "UBEROS_DOCKER_SOCKET='/run/user/o\\'brien/docker.sock' # socket" \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "single-quoted escaped socket"
+grep -Fxq "socket=/run/user/o'brien/docker.sock" "${DOCKER_LOG}" \
+  || fail "single-quoted escape was not decoded"
+pass "quoted socket escapes and inline comments are decoded"
+
+: > "${DOCKER_LOG}"
+printf '%s\n' "UBEROS_DOCKER_SOCKET='/run/\$(touch ${SANDBOX}/socket-injected)/docker.sock'" \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "literal socket metacharacters"
+grep -Fxq "socket=/run/\$(touch ${SANDBOX}/socket-injected)/docker.sock" "${DOCKER_LOG}" \
+  || fail "single-quoted socket metacharacters were not kept literal"
+[ ! -e "${SANDBOX}/socket-injected" ] || fail "socket value was executed"
+pass "single-quoted socket metacharacters remain literal and are never executed"
+
+expect_failure 'must be an absolute socket path' \
+  env UBEROS_DOCKER_SOCKET='"/literal/docker.sock"' \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate --dry-run
+printf 'UBEROS_DOCKER_SOCKET="/literal/docker.sock"\n' > "${SANDBOX}/socket.conf"
+expect_failure 'must be an absolute socket path' \
+  sh "${SOCKET_ROOT}/install.sh" --config "${SANDBOX}/socket.conf" \
+  --workspace "${SOCKET_WS}" --no-migrate --dry-run
+pass "environment and config socket overrides remain literal"
+
+printf '%s\n' 'UBEROS_DOCKER_SOCKET="/run/${USER}/docker.sock"' > "${SOCKET_ROOT}/.env"
+expect_failure 'invalid or unsupported quoting or interpolation' \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate --dry-run
+pass "unsupported socket interpolation fails explicitly"
+
+rm -f "${SOCKET_ROOT}/.env"
+expect_failure 'remote rootless Docker requires UBEROS_DOCKER_SOCKET' \
+  env PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+  DOCKER_HOST=ssh://example-host DOCKER_CONTEXT= \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate
+pass "remote rootless endpoints fail with actionable guidance"
+expect_failure 'must be an absolute socket path' \
+  env UBEROS_DOCKER_SOCKET=relative/docker.sock sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate --dry-run
+pass "relative socket overrides are rejected"
+
+rm -f "${SOCKET_ROOT}/.env"
+: > "${DOCKER_LOG}"
+expect_failure 'cannot query Docker' env PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_INFO_FAIL=1 \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate
+grep -q 'build ' "${DOCKER_LOG}" && fail "Docker info failure reached build"
+pass "daemon detection errors fail explicitly"
+
+rm -f "${SOCKET_ROOT}/.env"
+: > "${DOCKER_LOG}"
+expect_failure 'control cannot access the active Docker daemon' \
+  env PATH="${FAKE_BIN}:${PATH}" TEST_SOCKET_FAIL=1 \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate
+grep -q 'up -d ' "${DOCKER_LOG}" && fail "failed socket verification started the stack"
+pass "failed in-container socket verification prevents stack startup"
+
+rm -f "${SOCKET_ROOT}/.env"
+: > "${DOCKER_LOG}"
+PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_INFO_FAIL=1 sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate --dry-run >/dev/null || fail "Docker-free dry run"
+[ ! -s "${DOCKER_LOG}" ] || fail "dry run invoked Docker"
+pass "dry runs remain Docker-free"
 
 [ "$(sh "${RELEASE_ROOT}/install.sh" --version)" = '0.4.0-beta' ] \
   || fail "release installer did not report the bundled VERSION"
