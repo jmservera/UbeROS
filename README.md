@@ -306,6 +306,44 @@ path is used there. Load only one GPU overlay at a time.
 4. Launch a simulator from the **Simulators** menu (Gazebo web view or
    Turtlesim) and observe the result there and in the **ROS Status** panel.
 
+### Local integration tests
+
+Run this focused Playwright slice to check the browser and control API against a
+running stack. It covers:
+
+- The window manager page and its embedded panels.
+- The Gazebo web client, scene WebSocket, rendered canvas, and model data.
+- Simulator state after a browser reload, exposed autostart flags, and rejection
+  of unknown simulator IDs. The reload check skips if no simulator is running.
+- The About dialog, live ROS and Gazebo version reports, and dialog refresh and
+  error handling (the latter two use mocked API responses).
+
+From the repository root, start the stack with `docker compose up -d` and wait
+for its services to be healthy (`docker compose ps`). Build or rebuild the
+images first if you changed them. Gazebo must be running, and the control
+service must have Docker access. The test configuration assumes authentication
+is off. Install Node.js 18+ and the test dependencies, then run:
+
+```bash
+npm ci --prefix tests
+npm --prefix tests test -- --global-timeout=240000 \
+  acceptance/s2-window-manager.spec.js \
+  acceptance/s4a-gazebo-gzweb.spec.js \
+  acceptance/s10-theme-b-lifecycle.spec.js \
+  acceptance/s14-theme-g-about.spec.js
+```
+
+The test command installs Playwright Chromium if it is missing; Linux may also
+require [Playwright's system dependencies](https://playwright.dev/docs/intro#system-requirements).
+Tests target `http://localhost:8080` by default; set `UBEROS_PORT` or
+`UBEROS_BASE_URL` when invoking the command to target another address. They do
+not start or rebuild the stack. The timeout applies to the test run, not image
+builds or startup.
+
+This is not the full acceptance suite: it does not, for example, verify
+Turtlesim rendering or motion, or perform a simulator stop/start cycle. See
+the [acceptance test guide](tests/README.md) for the full suite and reports.
+
 ### Terminal copy and paste
 
 The embedded terminal runs `ttyd` + `tmux`, so clipboard behavior follows both browser and tmux rules:
