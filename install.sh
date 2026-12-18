@@ -151,10 +151,53 @@ compose() {
   fi
 }
 
+# Decode a persisted socket value without executing the .env file.
+socket_env_value() {
+  printf '%s\n' "$1" | awk '
+    {
+      value = $0
+      quote = substr(value, 1, 1)
+      if (quote != "\"" && quote != "\047") {
+        if (index(value, "$")) exit 1
+        printf "%s", value
+        exit
+      }
+      result = ""
+      closed = 0
+      for (i = 2; i <= length(value); i++) {
+        c = substr(value, i, 1)
+        if (c == quote) {
+          closed = 1
+          if (substr(value, i + 1) !~ /^[[:space:]]*(#.*)?$/) exit 1
+          break
+        }
+        if (c == "\\") {
+          if (++i > length(value)) exit 1
+          nextchar = substr(value, i, 1)
+          if (nextchar == quote || (quote == "\"" && nextchar == "\\")) c = nextchar
+          else if (quote == "\"" && nextchar == "t") c = "\t"
+          else if (quote == "\"" && (nextchar == "n" || nextchar == "r")) exit 1
+          else c = "\\" nextchar
+        }
+        if (quote == "\"" && index(c, "$")) exit 1
+        result = result c
+      }
+      if (!closed) exit 1
+      printf "%s", result
+    }
+  '
+}
+
 # Bind sources live on the daemon host. Desktop's client socket is not the
 # socket inside its VM; only native rootless Docker shares its Unix endpoint.
 configure_docker_socket() {
-  _socket="${OPT_DOCKER_SOCKET:-${UBEROS_DOCKER_SOCKET:-$(env_value UBEROS_DOCKER_SOCKET)}}"
+  _socket="${OPT_DOCKER_SOCKET:-${UBEROS_DOCKER_SOCKET:-}}"
+  _socket_from_file=""
+  if [ -z "${_socket}" ]; then
+    _socket="$(socket_env_value "$(env_value UBEROS_DOCKER_SOCKET)")" \
+      || die "UBEROS_DOCKER_SOCKET in .env has invalid or unsupported quoting or interpolation; use a literal single-line path"
+    [ -z "${_socket}" ] || _socket_from_file=1
+  fi
   if [ -z "${_socket}" ] && [ -z "${DRY_RUN}" ]; then
     _security="$(docker info --format '{{json .SecurityOptions}}')" \
       || die "cannot query Docker; check the active context and daemon"
@@ -182,7 +225,9 @@ configure_docker_socket() {
       /*) ;;
       *) die "UBEROS_DOCKER_SOCKET must be an absolute socket path on the daemon host" ;;
     esac
-    set_env_value UBEROS_DOCKER_SOCKET "${_socket}"
+    if [ -z "${_socket_from_file}" ]; then
+      set_env_value UBEROS_DOCKER_SOCKET "${_socket}"
+    fi
     # Ensure Compose uses the same selection even when the variable was exported.
     UBEROS_DOCKER_SOCKET="${_socket}"
     export UBEROS_DOCKER_SOCKET

@@ -311,6 +311,7 @@ case "\$*" in
     printf '%s\n' "\${TEST_DOCKER_ENDPOINT:-unix:///var/run/docker.sock}"
     ;;
   *' run --rm --no-deps -T control node -e '*)
+    printf 'socket=%s\n' "\${UBEROS_DOCKER_SOCKET:-}" >> "${DOCKER_LOG}"
     [ "\${TEST_SOCKET_FAIL:-0}" = 0 ] || exit 1
     ;;
   *' config --services')
@@ -394,6 +395,66 @@ PATH="${FAKE_BIN}:${PATH}" UBEROS_DOCKER_SOCKET=/ignored/docker.sock \
 grep -q '^UBEROS_DOCKER_SOCKET=/configured/docker.sock$' "${SOCKET_ROOT}/.env" \
   || fail "environment overrode config socket"
 pass "explicit socket overrides are preserved with config/environment precedence"
+
+for quote in '"' "'"; do
+  : > "${DOCKER_LOG}"
+  printf 'UBEROS_DOCKER_SOCKET=%s/run/user/1234/docker.sock%s\n' "${quote}" "${quote}" \
+    > "${SOCKET_ROOT}/.env"
+  PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+    --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "quoted socket path"
+  grep -Fxq 'socket=/run/user/1234/docker.sock' "${DOCKER_LOG}" \
+    || fail "quoted socket was not passed to Compose without quotes"
+  grep -Fxq "UBEROS_DOCKER_SOCKET=${quote}/run/user/1234/docker.sock${quote}" "${SOCKET_ROOT}/.env" \
+    || fail "quoted socket path was not preserved"
+  printf 'UBEROS_DOCKER_SOCKET=%s%s\n' "${quote}" "${quote}" > "${SOCKET_ROOT}/.env"
+  PATH="${FAKE_BIN}:${PATH}" TEST_DOCKER_SECURITY='["name=rootless"]' \
+    TEST_DOCKER_ENDPOINT=unix:///run/user/1234/docker.sock \
+    env -u DOCKER_HOST -u DOCKER_CONTEXT sh "${SOCKET_ROOT}/install.sh" -y \
+    --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "quoted empty socket"
+  grep -q '^UBEROS_DOCKER_SOCKET=/run/user/1234/docker.sock$' "${SOCKET_ROOT}/.env" \
+    || fail "quoted empty socket did not trigger rootless detection"
+done
+pass "quoted socket paths and empty values are handled"
+
+: > "${DOCKER_LOG}"
+printf '%s\n' 'UBEROS_DOCKER_SOCKET="/run/user/a\"b/docker.sock" # socket' \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "double-quoted escaped socket"
+grep -Fxq 'socket=/run/user/a"b/docker.sock' "${DOCKER_LOG}" \
+  || fail "double-quoted escape was not decoded"
+: > "${DOCKER_LOG}"
+printf '%s\n' "UBEROS_DOCKER_SOCKET='/run/user/o\\'brien/docker.sock' # socket" \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "single-quoted escaped socket"
+grep -Fxq "socket=/run/user/o'brien/docker.sock" "${DOCKER_LOG}" \
+  || fail "single-quoted escape was not decoded"
+pass "quoted socket escapes and inline comments are decoded"
+
+: > "${DOCKER_LOG}"
+printf '%s\n' "UBEROS_DOCKER_SOCKET='/run/\$(touch ${SANDBOX}/socket-injected)/docker.sock'" \
+  > "${SOCKET_ROOT}/.env"
+PATH="${FAKE_BIN}:${PATH}" sh "${SOCKET_ROOT}/install.sh" -y \
+  --workspace "${SOCKET_WS}" --no-migrate >/dev/null || fail "literal socket metacharacters"
+grep -Fxq "socket=/run/\$(touch ${SANDBOX}/socket-injected)/docker.sock" "${DOCKER_LOG}" \
+  || fail "single-quoted socket metacharacters were not kept literal"
+[ ! -e "${SANDBOX}/socket-injected" ] || fail "socket value was executed"
+pass "single-quoted socket metacharacters remain literal and are never executed"
+
+expect_failure 'must be an absolute socket path' \
+  env UBEROS_DOCKER_SOCKET='"/literal/docker.sock"' \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate --dry-run
+printf 'UBEROS_DOCKER_SOCKET="/literal/docker.sock"\n' > "${SANDBOX}/socket.conf"
+expect_failure 'must be an absolute socket path' \
+  sh "${SOCKET_ROOT}/install.sh" --config "${SANDBOX}/socket.conf" \
+  --workspace "${SOCKET_WS}" --no-migrate --dry-run
+pass "environment and config socket overrides remain literal"
+
+printf '%s\n' 'UBEROS_DOCKER_SOCKET="/run/${USER}/docker.sock"' > "${SOCKET_ROOT}/.env"
+expect_failure 'invalid or unsupported quoting or interpolation' \
+  sh "${SOCKET_ROOT}/install.sh" -y --workspace "${SOCKET_WS}" --no-migrate --dry-run
+pass "unsupported socket interpolation fails explicitly"
 
 rm -f "${SOCKET_ROOT}/.env"
 expect_failure 'remote rootless Docker requires UBEROS_DOCKER_SOCKET' \

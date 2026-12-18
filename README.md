@@ -131,6 +131,8 @@ socket when the setting is empty. Explicit settings are preserved; clear an old
 value when switching daemon types. A remote rootless daemon (SSH/TCP) requires
 an explicit absolute socket path on that daemon's host. The installer also checks
 that the mounted socket reaches the same daemon as the Docker CLI.
+In `.env`, use a literal, single-line socket path (optionally quoted); the
+installer does not support interpolation for this setting.
 
 For manual Compose startup with native rootless Docker, set the daemon-host
 socket in `.env`, for example `UBEROS_DOCKER_SOCKET=/run/user/1000/docker.sock`,
