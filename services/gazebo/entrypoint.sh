@@ -11,6 +11,40 @@ set -euo pipefail
 WORLD="${UBEROS_WORLD:-/simulation/worlds/uberos_default.sdf}"
 LAUNCH_FILE="${UBEROS_GZLAUNCH:-/etc/uberos/websocket.gzlaunch}"
 
+if [[ -z "${ROS_DISTRO:-}" ]]; then
+    echo "ERROR: ROS_DISTRO is required for bridge startup" >&2
+    exit 1
+fi
+
+set +u
+# shellcheck source=/dev/null
+source "/opt/ros/${ROS_DISTRO}/setup.bash"
+BRIDGE_PREFIX="/opt/ros/${ROS_DISTRO}"
+if [[ -f /opt/uberos-bridge/setup.bash ]]; then
+    # shellcheck source=/dev/null
+    source /opt/uberos-bridge/setup.bash
+    BRIDGE_PREFIX=/opt/uberos-bridge
+fi
+set -u
+
+if [[ -d /run/uberos-versions ]]; then
+    sim_version="$(timeout 5 gz sim --versions)" || {
+        echo "WARNING: unable to determine the Gazebo Sim version" >&2
+        sim_version=''
+    }
+    if version_tmp="$(mktemp /run/uberos-versions/.gazebo.XXXXXXXX)"; then
+        if ! { printf '%s\n' "${HOSTNAME:-}" "${ROS_DISTRO}" "${sim_version}" > "${version_tmp}" &&
+            mv -f "${version_tmp}" /run/uberos-versions/gazebo.info; }; then
+            echo "WARNING: unable to publish Gazebo version information" >&2
+            rm -f "${version_tmp}"
+        fi
+    else
+        echo "WARNING: unable to create Gazebo version report" >&2
+    fi
+else
+    echo "WARNING: Gazebo version report volume is unavailable" >&2
+fi
+
 # Headless physics/scene server. `-s` = server only (no GUI/render), `-r` = run
 # immediately so poses stream without a manual play. Verbosity kept low.
 gz sim -s -r -v 1 "${WORLD}" &
@@ -26,19 +60,7 @@ WS_PID=$!
 # The ros_gz bridge runs co-located with `gz sim` in THIS container so the
 # gz-transport hop stays intra-container (localhost) and only the DDS side
 # crosses the network, via the Fast DDS discovery server (unicast, no
-# multicast). Source ROS first (its setup scripts reference unbound vars, so
-# relax nounset while sourcing), then start parameter_bridge with the /clock
-# config. gz sim/gz launch were started ABOVE, before ROS is on PATH, so they
-# keep their native gz environment and are unaffected by the ROS overlay.
-if [[ -z "${ROS_DISTRO:-}" ]]; then
-    echo "ERROR: ROS_DISTRO is required for Theme E bridge startup" >&2
-    exit 1
-fi
-
-set +u
-# shellcheck source=/dev/null
-source "/opt/ros/${ROS_DISTRO}/setup.bash"
-set -u
+# multicast). The Gazebo commands and bridge share the sourced environment.
 
 BRIDGE_CONFIG="${UBEROS_BRIDGE_CONFIG:-/etc/uberos/ros_gz_bridge.yaml}"
 
@@ -47,7 +69,7 @@ BRIDGE_CONFIG="${UBEROS_BRIDGE_CONFIG:-/etc/uberos/ros_gz_bridge.yaml}"
 # the `ros2` CLI plugin is not present. The bridge reads the YAML topic map and
 # registers on the ROS graph through the discovery server (env from compose).
 # Bridge may start before `gz sim` advertises /clock; this is intentional (it reconnects when /clock appears).
-"/opt/ros/${ROS_DISTRO}/lib/ros_gz_bridge/parameter_bridge" \
+"${BRIDGE_PREFIX}/lib/ros_gz_bridge/parameter_bridge" \
     --ros-args -p "config_file:=${BRIDGE_CONFIG}" &
 BRIDGE_PID=$!
 # ------------------------------------------------------------------------------
