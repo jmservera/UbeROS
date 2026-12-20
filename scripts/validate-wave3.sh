@@ -1,6 +1,6 @@
 #!/bin/sh
 # Wave 3 and PR-13 validation harness (installer wizard, workspace provisioning,
-# release-compose generator, and release-mode installation).
+# release-tag helper, release-compose generator, and release-mode installation).
 #
 # Covers the Wave 3 success criteria:
 #   * accepting defaults completes setup, a config file installs silently, and
@@ -60,13 +60,94 @@ expect_failure() {
 }
 
 printf '== shell syntax ==\n'
-for f in install.sh scripts/gen-compose-release.sh scripts/validate-wave3.sh; do
+for f in install.sh scripts/gen-compose-release.sh scripts/validate-release-tag.sh scripts/release.sh scripts/validate-wave3.sh; do
   sh -n "$f" || fail "$f syntax"
   pass "$f syntax"
 done
 
+printf '\n== release tag validation (FR-A1) ==\n'
+for tag in v0.4.1 v0.4.1-beta.2 v1.0.0; do
+  sh scripts/validate-release-tag.sh "$tag" >/dev/null \
+    || fail "validator rejected supported release tag ${tag}"
+done
+pass "accepts supported full release tags"
+
+for tag in \
+  v0.4.1+sha.1 \
+  0.4.1 \
+  v01.4.1 \
+  v0.04.1 \
+  v0.4.01 \
+  v0.4.1-beta.02 \
+  v0.4 \
+  v0.4.1-; do
+  expect_failure 'invalid release tag' sh scripts/validate-release-tag.sh "$tag"
+done
+pass "rejects build metadata, malformed versions, and leading-zero identifiers"
+expect_failure 'exactly one release tag' sh scripts/validate-release-tag.sh
+pass "requires exactly one release tag"
+
+max_oci_tag="v1.2.3-a$(printf '%0121d' 0)"
+sh scripts/validate-release-tag.sh "${max_oci_tag}" >/dev/null \
+  || fail "validator rejected a 128-character image tag"
+expect_failure 'OCI image tag limit of 128 characters' \
+  sh scripts/validate-release-tag.sh "${max_oci_tag}0"
+pass "enforces the OCI tag length limit after stripping the leading v"
+
 # --- Installer sandbox -------------------------------------------------------
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/uberos-wave3.XXXXXX")"
+
+# Exercise release-helper behavior in an isolated local repository. The fake
+# origin is never contacted because the helper only prints the push command.
+RELEASE_HELPER_ROOT="${SANDBOX}/release-helper"
+mkdir -p "${RELEASE_HELPER_ROOT}/scripts"
+cp scripts/release.sh scripts/validate-release-tag.sh "${RELEASE_HELPER_ROOT}/scripts/"
+git -C "${RELEASE_HELPER_ROOT}" init -q
+git -C "${RELEASE_HELPER_ROOT}" config user.name "UbeROS Release Test"
+git -C "${RELEASE_HELPER_ROOT}" config user.email "release-test@example.invalid"
+printf 'release helper fixture\n' > "${RELEASE_HELPER_ROOT}/fixture.txt"
+git -C "${RELEASE_HELPER_ROOT}" add fixture.txt scripts/release.sh scripts/validate-release-tag.sh
+git -C "${RELEASE_HELPER_ROOT}" commit -qm "Create release helper fixture"
+git -C "${RELEASE_HELPER_ROOT}" remote add origin https://example.invalid/uberos.git
+
+printf '\n== local release helper (FR-005) ==\n'
+release_output="$(sh "${RELEASE_HELPER_ROOT}/scripts/release.sh" v0.4.1)" \
+  || fail "release helper did not create an annotated tag"
+[ "$(git -C "${RELEASE_HELPER_ROOT}" cat-file -t refs/tags/v0.4.1)" = tag ] \
+  || fail "release helper did not create an annotated tag"
+printf '%s\n' "$release_output" \
+  | grep -q '^  git push origin refs/tags/v0.4.1$' \
+  || fail "release helper did not print the exact push command"
+pass "creates the annotated tag locally and prints the push command"
+
+expect_failure 'invalid release tag' \
+  sh "${RELEASE_HELPER_ROOT}/scripts/release.sh" v0.4.2+sha.1
+if git -C "${RELEASE_HELPER_ROOT}" show-ref --verify --quiet refs/tags/v0.4.2+sha.1; then
+  fail "invalid release tag was created"
+fi
+pass "invalid release tag is rejected before tag creation"
+
+expect_failure 'tag already exists' \
+  sh "${RELEASE_HELPER_ROOT}/scripts/release.sh" v0.4.1
+pass "existing release tags are immutable"
+
+git -C "${RELEASE_HELPER_ROOT}" remote remove origin
+expect_failure 'no origin remote is configured' \
+  sh "${RELEASE_HELPER_ROOT}/scripts/release.sh" v0.4.2
+if git -C "${RELEASE_HELPER_ROOT}" show-ref --verify --quiet refs/tags/v0.4.2; then
+  fail "release tag was created without a push remote"
+fi
+git -C "${RELEASE_HELPER_ROOT}" remote add origin https://example.invalid/uberos.git
+pass "missing release remote is rejected before tag creation"
+
+printf 'uncommitted change\n' >> "${RELEASE_HELPER_ROOT}/fixture.txt"
+expect_failure 'working tree must be clean' \
+  sh "${RELEASE_HELPER_ROOT}/scripts/release.sh" v0.4.2
+if git -C "${RELEASE_HELPER_ROOT}" show-ref --verify --quiet refs/tags/v0.4.2; then
+  fail "release tag was created from a dirty working tree"
+fi
+pass "dirty working tree is rejected before tag creation"
+
 INSTALL_ROOT="${SANDBOX}/checkout"
 mkdir -p "${INSTALL_ROOT}/services" "${INSTALL_ROOT}/workspace/src/demo_pkg"
 cp install.sh .env.template "${INSTALL_ROOT}/"

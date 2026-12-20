@@ -25,7 +25,20 @@ env:
   IMAGE_NAMESPACE: ghcr.io/jmservera/uberos
 
 jobs:
+  validate-release-tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: sh scripts/validate-release-tag.sh "$RELEASE_TAG"
+
   publish-images:
+    needs: validate-release-tag
     runs-on: ubuntu-latest
     permissions:
       contents: read

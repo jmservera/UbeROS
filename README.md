@@ -321,6 +321,12 @@ docker compose up -d --build proxy control
 With auth enabled the workspace menu shows a **Logout** action that clears the
 stored credentials and forces re-authentication.
 
+## Creating a release
+
+Maintainers can follow the end-to-end release procedure in
+[RELEASE.md](RELEASE.md). The [versioning policy](docs/VERSIONING.md) explains
+version selection and the supported release-tag format.
+
 ## Verifying a release
 
 Release artifacts are signed keyless through GitHub Actions OIDC and the Sigstore
