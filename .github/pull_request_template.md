@@ -8,16 +8,18 @@
 
 ## Testing
 
-<!-- Commands you ran and their outcomes. Include your environment:
-     host OS, Docker version, ROS_DISTRO / GZ_RELEASE pair, GPU overlay. -->
+<!-- List the commands you ran and their outcomes. For runtime checks, include
+     the Compose mode (local or release), GPU overlay, host OS, Docker version,
+     and ROS_DISTRO / GZ_RELEASE pair. Explain unchecked items: not applicable
+     (for example, docs-only changes), not run, or failed. -->
 
 - [ ] `docker compose config -q` passes
-- [ ] Smoke test (`node tests/smoke.mjs`) passes, or the Testing section above explains why not
+- [ ] Smoke test (`node tests/smoke.mjs`) passes
 - [ ] Relevant unit/acceptance tests pass (name them)
 
 ## Release-impact checklist
 
-- [ ] No new host-published ports (proxy-only ingress preserved)
+- [ ] Only the proxy publishes a host port
 - [ ] New/changed env vars documented in `.env.example`
 - [ ] No secrets or local `.env` backups in the diff
 - [ ] Generated files (build outputs, `compose.release.yaml`, test results) excluded

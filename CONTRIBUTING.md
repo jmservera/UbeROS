@@ -61,6 +61,17 @@ npm ci --prefix tests
 npm test --prefix tests
 ```
 
+Both Node-based checks default to port 8080. If you selected another proxy
+port in the installer, pass it to the test process explicitly. For example:
+
+```bash
+UBEROS_PORT=8081 node tests/smoke.mjs
+UBEROS_PORT=8081 npm test --prefix tests
+```
+
+See the [test guide](tests/README.md) for acceptance-test prerequisites and
+other ways to set the base URL.
+
 CI also runs lint/build, installer-mode and integration workflows on
 `ubuntu-latest`; the clean-host install benchmark in
 `benchmark-install.yml` is run manually. If your change is Gazebo/ROS-integration heavy,
@@ -71,18 +82,22 @@ say in the PR body exactly which world/distro/driver combination you ran.
 Use the PR template. In particular:
 
 - Describe the **problem first**, then the fix. Link the issue if one exists.
-- State how you **tested** it (commands + outcome). "Works on my machine"
-  needs the machine: distro pair, GPU overlay, host OS.
-- Call out anything user-visible: new ports, new env vars (document them in
-  `.env.example`), changed defaults, resource limits.
+- State how you **tested** it (commands + outcome). For runtime checks, give
+  the Compose mode (`local` or `release`), distro pair, GPU overlay, and host
+  OS. If a check does not apply, explain why.
+- Call out user-visible changes such as new env vars (document them in
+  `.env.example`), changed defaults, and resource limits. Keep host ingress
+  proxy-only.
 - Keep generated files (build outputs, `compose.release.yaml`, test results)
   out of the commit.
 
 ## Reporting bugs
 
-Open an issue with: host OS + Docker version, `ROS_DISTRO`/`GZ_RELEASE`,
-GPU overlay (`none|nvidia|intel|wsl`), the service involved, and the relevant
-`docker compose logs` excerpt.
+Open an issue with the UbeROS version or commit, steps to reproduce, and
+what you expected versus what happened. Include the affected service, host OS,
+Docker version, `ROS_DISTRO`/`GZ_RELEASE`, and GPU overlay
+(`none|nvidia|intel|wsl`). Include a relevant `docker compose logs` excerpt
+if available, with credentials and other sensitive values redacted.
 
 ## Code style
 

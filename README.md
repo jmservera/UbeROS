@@ -16,6 +16,8 @@ UbeROS delivers a complete, containerized ROS 2 workspace, physics simulator,
 browser code editor, terminals, and a canvas window manager, reachable from a
 standard web browser with no local install beyond Docker.
 
+See the [contribution guide](CONTRIBUTING.md) to submit changes or report bugs.
+
 ![Screenshot of the UbeROS window manager canvas with four panels: Simulator, Terminal, Code Editor, and ROS Status](docs/images/screenshot.png)
 
 ## Quick start
