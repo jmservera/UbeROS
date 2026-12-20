@@ -21,4 +21,4 @@
 - [ ] New/changed env vars documented in `.env.example`
 - [ ] No secrets or local `.env` backups in the diff
 - [ ] Generated files (build outputs, `compose.release.yaml`, test results) excluded
-- [ ] Distro pair is a validated combination (or CI now covers the new pair)
+- [ ] Any changed ROS/Gazebo distro pairing is compatible and tested

@@ -10,16 +10,22 @@ changes that are easy to review and merge.
 git clone https://github.com/jmservera/UbeROS.git
 cd UbeROS
 ./install.sh            # guided; add --non-interactive for scripted setups
-docker compose up -d    # or use the services you changed, see below
 ```
 
-The stack publishes only the proxy port (`UBEROS_PORT`, default 8080). For
-iterating on a single service, rebuild and recreate just it:
+The installer builds and starts the stack with the selected GPU overlay. It
+publishes only the proxy port (`UBEROS_PORT`, default 8080). To rebuild and
+recreate a service, use the same Compose files as the installer. For example,
+to rebuild `ros` with no GPU overlay:
 
 ```bash
-docker compose up -d --build <service>
-docker compose logs -f <service>
+docker compose -f compose.yaml up -d --build ros
+docker compose -f compose.yaml logs -f ros
 ```
+
+For an NVIDIA, Intel, or WSL GPU installation, add the corresponding
+`-f compose.override.gpu.yaml`, `-f compose.override.intel.yaml`, or
+`-f compose.override.wsl.yaml` to both commands. Replace `ros` with the
+service you changed.
 
 ## Development rules
 
@@ -31,9 +37,9 @@ docker compose logs -f <service>
 - **Respect the single-ingress security model.** Only the proxy may publish a
   host port. New backends join `ros_net`/`web_net` and are reached through the
   proxy (see the INV-04 note in `compose.yaml`).
-- **Distro pairs are coupled.** Change `ROS_DISTRO`/`GZ_RELEASE` only to a
-  validated pair, or teach CI the new pair in the same PR
-  (see `.env.example` for the distro-pair defaults).
+- **Distro pairs are coupled.** Check compatibility when changing
+  `ROS_DISTRO`/`GZ_RELEASE`; add tests covering a new pair in the same PR
+  (see `.env.example` for the defaults).
 - **No secrets, ever.** `.env` is gitignored, but `.env.*` backups are not;
   never commit them. Templates (`.env.example`, `.env.template`) must never
   contain real credentials.
@@ -43,24 +49,21 @@ docker compose logs -f <service>
 
 ## Testing
 
-Before opening a PR, run what you touched:
+Before opening a PR, run the checks relevant to your changes. The smoke and
+acceptance tests require a running stack and Node.js 18 or later:
 
 ```bash
 # Full stack smoke (health + proxy routes)
-node tests/smoke.mjs            # or tests/smoke.sh
-
-# SLAM toolkit unit/edge tests (no ROS needed)
-PYTHONPATH=tools/uberos_slam_tools python3 tools/uberos_slam_tools/test/test_eval_slam.py
-PYTHONPATH=tools/uberos_slam_tools python3 tools/uberos_slam_tools/test/test_eval_slam_edge.py
+node tests/smoke.mjs            # or bash tests/smoke.sh
 
 # Acceptance suite (Playwright; needs the full stack up)
 npm ci --prefix tests
-npm test --prefix tests -- --grep <area>
+npm test --prefix tests
 ```
 
 CI also runs lint/build, installer-mode and integration workflows on
-`ubuntu-latest`; a clean-Host install is covered by
-`benchmark-install.yml`. If your change is Gazebo/ROS-integration heavy,
+`ubuntu-latest`; the clean-host install benchmark in
+`benchmark-install.yml` is run manually. If your change is Gazebo/ROS-integration heavy,
 say in the PR body exactly which world/distro/driver combination you ran.
 
 ## Pull request checklist
@@ -79,10 +82,7 @@ Use the PR template. In particular:
 
 Open an issue with: host OS + Docker version, `ROS_DISTRO`/`GZ_RELEASE`,
 GPU overlay (`none|nvidia|intel|wsl`), the service involved, and the relevant
-`docker compose logs <service>` excerpt. For SLAM-accuracy reports, attach the
-run's `metrics.md` and say which driver/world/duration produced it — and
-check the `valid` field first: a static trajectory scores ~0 error by
-construction and is flagged invalid by the evaluator.
+`docker compose logs` excerpt.
 
 ## Code style
 
