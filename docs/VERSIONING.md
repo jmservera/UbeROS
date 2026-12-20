@@ -34,25 +34,35 @@ Examples of valid versions:
 * `0.4.0-beta+sha.a1b2c3d`
 * `1.0.0`
 
-Every version string published by the release pipeline must validate against
-this grammar (FR-A1).
+These examples follow SemVer. The release pipeline supports a narrower tag
+subset, described below; build metadata remains valid SemVer but is not accepted
+in a release tag.
 
 ## Git tag rule
 
-Releases are cut from an **annotated Git tag** named `v<version>`, where
-`<version>` is the semver string defined above:
+Releases are cut from an **annotated Git tag** named `v<version>`, where the
+release version is `MAJOR.MINOR.PATCH` with an optional SemVer pre-release
+suffix:
 
 ```text
 v0.4.0
 v0.4.0-beta
+v0.4.0-beta.2
 v1.0.0
 ```
+
+SemVer build metadata such as `+sha.a1b2c3d` is valid in general, but is
+excluded from release tags because the workflow passes the version directly to
+OCI image tags, which do not allow `+` and are limited to 128 characters. The
+limit applies after removing the leading `v`. The release pipeline does not map
+or strip build metadata.
 
 The tag is the single source of truth (FR-A2). The pipeline strips the leading
 `v` and stamps the resulting version onto every artifact, so a published
 artifact's version always equals its tag minus the `v`. For example, tag
 `v0.4.0-beta` produces the image
-`ghcr.io/jmservera/uberos/frontend:0.4.0-beta`.
+`ghcr.io/jmservera/uberos/frontend:0.4.0-beta`. The release workflow validates
+the release-tag subset before building or publishing artifacts.
 
 ## Increment rules
 
@@ -68,19 +78,21 @@ version increments (FR-A3):
 Incrementing a component resets the lower components to zero: a `MINOR` bump
 resets `PATCH`, and a `MAJOR` bump resets both `MINOR` and `PATCH`.
 
-### The `0.x` beta phase
+### The `0.x` compatibility phase
 
 UbeROS is currently in the `0.x` (`0.4.x`) beta phase. Under semver, the public
 API is considered unstable while `MAJOR` is `0`, so the normal `MAJOR` rule is
 relaxed:
 
 * Anything **may** change at any time — a `0.x` release carries no stability
-  guarantee.
+  or backward-compatibility guarantee.
 * Breaking changes bump `MINOR` (for example `0.4.0` → `0.5.0`) instead of
   `MAJOR`.
 * Backward-compatible features and fixes bump `PATCH` (for example `0.4.0` →
   `0.4.1`).
-* The first stable, backward-compatibility-guaranteeing release is `1.0.0`.
+* `v0.4.0` was designated a product GA/non-prerelease release. That product
+  milestone does not override the repository's `0.x` compatibility policy.
+* `1.0.0` is the first release that guarantees backward compatibility.
   Promoting to `1.0.0` is an explicit decision, after which the standard
   `MAJOR` / `MINOR` / `PATCH` rules above apply in full.
 
@@ -123,6 +135,11 @@ increment matches the actual change set (FR-A3):
 
 Because the tag drives publication, the bump review is the last human gate
 before a version becomes permanent — a published tag is treated as immutable.
+
+## Release procedure
+
+For the operator steps and exact commands to prepare and publish a release, see
+the [release runbook](../RELEASE.md).
 
 ## References
 
