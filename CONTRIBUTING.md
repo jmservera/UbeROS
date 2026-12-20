@@ -40,9 +40,9 @@ service you changed.
 - **Distro pairs are coupled.** Check compatibility when changing
   `ROS_DISTRO`/`GZ_RELEASE`; add tests covering a new pair in the same PR
   (see `.env.example` for the defaults).
-- **No secrets, ever.** `.env` is gitignored, but `.env.*` backups are not;
-  never commit them. Templates (`.env.example`, `.env.template`) must never
-  contain real credentials.
+- **No secrets, ever.** The root `.gitignore` ignores `.env` and `.env.*`
+  except `.env.example` and `.env.template`; backups elsewhere may not be
+  ignored. Never commit credentials, including in templates.
 - **Shell scripts** under `scripts/` and `services/` should stay
   `bash -u`-safe and fail loudly: quote variables, avoid `$VAR` surprises in
   non-interactive shells, and prefer explicit paths over `cd` assumptions.
