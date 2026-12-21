@@ -31,6 +31,7 @@ UbeROS SLAM 실험 API (ROS 컨테이너 내부에서 실행).
 run_id 는 타임스탬프 형식만 허용되어 경로 탈출이 불가능하다.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -52,6 +53,7 @@ RUN_ID_RE = re.compile(r'^\d{8}-\d{6}$')
 # Time limit for offline bag re-evaluation.
 # bag 오프라인 재평가 상한.
 EVAL_TIMEOUT = 300
+EVAL_TERMINATION_GRACE = 5
 
 # Resource/timeout guards:
 # - Only one run is allowed (ExperimentManager.start rejects duplicates with 409).
@@ -87,7 +89,8 @@ def read_metrics(run_dir):
             if len(parts) != 2 or parts[0] in ('metric', '---'):
                 continue
             try:
-                out[parts[0]] = float(parts[1])
+                value = float(parts[1])
+                out[parts[0]] = value if math.isfinite(value) else None
             except ValueError:
                 out[parts[0]] = parts[1]
     return out
@@ -177,6 +180,8 @@ class ExperimentManager:
     def __init__(self):
         self.lock = threading.Lock()
         self.eval_lock = threading.Lock()
+        self.eval_proc = None
+        self.stopping = False
         self.proc = None
         self.run_id = None
         self.started_at = None
@@ -214,6 +219,10 @@ class ExperimentManager:
             raise RuntimeError('Workspace has not been built / 워크스페이스가 빌드되지 않았습니다 '
                                '(colcon build --symlink-install --packages-select uberos_slam_tools)')
         with self.lock:
+            if self.stopping:
+                raise RuntimeError('The experiment API is shutting down / 실험 API가 종료 중입니다')
+            if self.eval_lock.locked():
+                raise RuntimeError('Re-evaluation is in progress / 재평가가 진행 중입니다')
             if self._running():
                 raise RuntimeError('An experiment is already running / 이미 실험이 실행 중입니다')
             self.run_id = datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -265,9 +274,45 @@ class ExperimentManager:
     @staticmethod
     def _terminate(proc, sig):
         try:
-            os.killpg(os.getpgid(proc.pid), sig)
+            os.killpg(proc.pid, sig)
         except OSError:
             pass
+
+    @staticmethod
+    def _terminate_process_group(proc, grace=EVAL_TERMINATION_GRACE):
+        ExperimentManager._terminate(proc, signal.SIGTERM)
+        deadline = time.monotonic() + grace
+        group_alive = True
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(proc.pid, 0)
+            except ProcessLookupError:
+                group_alive = False
+                break
+            except PermissionError:
+                pass
+            time.sleep(0.1)
+        if group_alive:
+            try:
+                os.killpg(proc.pid, 0)
+            except ProcessLookupError:
+                group_alive = False
+            except PermissionError:
+                pass
+        if group_alive:
+            ExperimentManager._terminate(proc, signal.SIGKILL)
+        proc.wait(timeout=5)
+
+    def shutdown(self):
+        with self.lock:
+            self.stopping = True
+            processes = []
+            if self._running():
+                processes.append(self.proc)
+            if self.eval_proc is not None:
+                processes.append(self.eval_proc)
+        for proc in processes:
+            self._terminate_process_group(proc, grace=EVAL_TERMINATION_GRACE)
 
     @staticmethod
     def _force_cleanup():
@@ -345,37 +390,51 @@ class ExperimentManager:
                              'delta 는 (0,60], max_dt 는 (0,1] 범위여야 합니다')
         if not self.eval_lock.acquire(blocking=False):
             raise RuntimeError('Re-evaluation is already in progress / 재평가가 이미 진행 중입니다')
+        proc = None
         try:
-            if self._running():
-                raise RuntimeError('An experiment is running; re-evaluate after it finishes / '
-                                   '실험이 실행 중입니다. 종료 후 재평가하세요')
-            if not os.path.exists(os.path.join(WORKSPACE, 'install/setup.bash')):
-                raise RuntimeError('Workspace has not been built / 워크스페이스가 빌드되지 않았습니다')
-            run_dir = os.path.join(RESULTS_DIR, run_id)
-            bag = os.path.join(run_dir, 'bag')
-            if not os.path.exists(os.path.join(bag, 'metadata.yaml')):
-                raise RuntimeError('Bag not found (check the run results) / bag 이 없습니다 (실행 결과 확인)')
-            out = os.path.join(run_dir, 'offline')
-            cmd = ['ros2', 'run', 'uberos_slam_tools', 'bag_eval',
-                   '--bag', bag, '--out', out,
-                   '--delta', str(delta), '--max-dt', str(max_dt)]
-            gt = os.path.join(run_dir, 'gt.tum')
-            if os.path.exists(gt):
-                cmd += ['--gt', gt, '--ref-label', 'Gazebo ground truth (model pose)']
-            env = dict(os.environ)
-            for key in ('ROS_DISCOVERY_SERVER', 'FASTDDS_DEFAULT_PROFILES_FILE'):
-                env.pop(key, None)
-            env['ROS_DOMAIN_ID'] = os.environ.get('EXPERIMENT_ROS_DOMAIN_ID', '77')
+            with self.lock:
+                if self.stopping:
+                    raise RuntimeError('The experiment API is shutting down / 실험 API가 종료 중입니다')
+                if self._running():
+                    raise RuntimeError('An experiment is running; re-evaluate after it finishes / '
+                                       '실험이 실행 중입니다. 종료 후 재평가하세요')
+                if not os.path.exists(os.path.join(WORKSPACE, 'install/setup.bash')):
+                    raise RuntimeError('Workspace has not been built / 워크스페이스가 빌드되지 않았습니다')
+                run_dir = os.path.join(RESULTS_DIR, run_id)
+                bag = os.path.join(run_dir, 'bag')
+                if not os.path.exists(os.path.join(bag, 'metadata.yaml')):
+                    raise RuntimeError('Bag not found (check the run results) / bag 이 없습니다 (실행 결과 확인)')
+                out = os.path.join(run_dir, 'offline')
+                args = ['ros2', 'run', 'uberos_slam_tools', 'bag_eval',
+                        '--bag', bag, '--out', out,
+                        '--delta', str(delta), '--max-dt', str(max_dt)]
+                gt = os.path.join(run_dir, 'gt.tum')
+                if os.path.isfile(gt) and os.path.getsize(gt) > 0:
+                    args += ['--gt', gt, '--ref-label', 'Gazebo ground truth (model pose)']
+                env = dict(os.environ)
+                for key in ('ROS_DISCOVERY_SERVER', 'FASTDDS_DEFAULT_PROFILES_FILE'):
+                    env.pop(key, None)
+                env['ROS_DOMAIN_ID'] = os.environ.get('EXPERIMENT_ROS_DOMAIN_ID', '77')
+                cmd = ['bash', '-c', 'source "$1/install/setup.bash" && shift && exec "$@"',
+                       'uberos-evaluate', WORKSPACE, *args]
+                proc = subprocess.Popen(cmd, cwd=WORKSPACE, env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        text=True, start_new_session=True)
+                self.eval_proc = proc
             try:
-                proc = subprocess.run(cmd, cwd=WORKSPACE, env=env, timeout=EVAL_TIMEOUT,
-                                      capture_output=True, text=True)
+                stdout, stderr = proc.communicate(timeout=EVAL_TIMEOUT)
             except subprocess.TimeoutExpired:
+                self._terminate_process_group(proc, grace=EVAL_TERMINATION_GRACE)
+                proc.communicate()
                 raise RuntimeError(f'Re-evaluation timed out / 재평가 타임아웃 ({EVAL_TIMEOUT}s)') from None
             if proc.returncode != 0:
-                detail = (proc.stderr or proc.stdout or '').strip()[-500:]
+                detail = (stderr or stdout or '').strip()[-500:]
                 raise RuntimeError(f'Re-evaluation failed / 재평가 실패: {detail}')
             return {'run_id': run_id, 'offline_metrics': read_metrics(out)}
         finally:
+            with self.lock:
+                if self.eval_proc is proc:
+                    self.eval_proc = None
             self.eval_lock.release()
 
 
@@ -457,7 +516,7 @@ async function refresh() {
       `${s.state}${s.run_id ? ' — ' + s.run_id : ''}${s.exit_code !== null && s.exit_code !== undefined ? ' (exit ' + s.exit_code + ')' : ''}`;
     renderMetrics(s.metrics);
     const log = await call('api/log');
-    document.getElementById('log').textContent = log;
+    document.getElementById('log').textContent = log.log ?? '';
   } catch (e) { document.getElementById('status').textContent = translations[language].error + e.message; }
 }
 async function start() {
@@ -485,7 +544,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _json(self, code, payload):
-        self._send(code, json.dumps(payload, ensure_ascii=False))
+        self._send(code, json.dumps(payload, ensure_ascii=False, allow_nan=False))
 
     def _path(self):
         return self.path.split('?', 1)[0].rstrip('/') or '/'
@@ -508,17 +567,17 @@ class Handler(BaseHTTPRequestHandler):
         path = self._path()
         try:
             if path == '/api/start':
-                body = self._read_json()
-                duration = int(body.get('duration', 45))
+                body = self._read_json_object()
+                duration = int(self._number(body, 'duration', 45))
                 duration = max(MIN_DURATION, min(MAX_DURATION, duration))
                 return self._json(200, self.manager.start(duration))
             if path == '/api/stop':
                 return self._json(200, self.manager.stop())
             run_eval = re.match(r'^/api/runs/([0-9]{8}-[0-9]{6})/evaluate$', path)
             if run_eval:
-                body = self._read_json()
-                delta = float(body.get('delta', 1.0))
-                max_dt = float(body.get('max_dt', 0.05))
+                body = self._read_json_object()
+                delta = self._number(body, 'delta', 1.0)
+                max_dt = self._number(body, 'max_dt', 0.05)
                 return self._json(200, self.manager.evaluate(run_eval.group(1), delta, max_dt))
             return self._json(404, {'error': 'not found'})
         except RuntimeError as err:
@@ -529,6 +588,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _read_json(self):
         length = int(self.headers.get('Content-Length') or 0)
+        if length < 0:
+            raise ValueError('invalid content length')
         if not length:
             return {}
         if length > 4096:
@@ -537,6 +598,25 @@ class Handler(BaseHTTPRequestHandler):
             self.rfile.read(min(length, 65536))
             raise ValueError('payload too large')
         return json.loads(self.rfile.read(length).decode('utf-8'))
+
+    def _read_json_object(self):
+        body = self._read_json()
+        if not isinstance(body, dict):
+            raise ValueError('JSON body must be an object')
+        return body
+
+    @staticmethod
+    def _number(body, key, default):
+        value = body.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f'{key} must be a finite number')
+        try:
+            value = float(value)
+        except OverflowError:
+            raise ValueError(f'{key} must be a finite number') from None
+        if not math.isfinite(value):
+            raise ValueError(f'{key} must be a finite number')
+        return value
 
     def log_message(self, *args):
         pass
@@ -548,7 +628,17 @@ def main():
     Handler.manager = ExperimentManager()
     server = ThreadingHTTPServer(('0.0.0.0', PORT), Handler)
     print(f'uberos experiment API listening on :{PORT} (results: {RESULTS_DIR})', flush=True)
-    server.serve_forever()
+
+    def request_shutdown(_signum, _frame):
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, request_shutdown)
+    signal.signal(signal.SIGINT, request_shutdown)
+    try:
+        server.serve_forever()
+    finally:
+        Handler.manager.shutdown()
+        server.server_close()
 
 
 if __name__ == '__main__':

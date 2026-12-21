@@ -48,6 +48,27 @@ else
   echo "WARNING: ROS version report volume is unavailable" >&2
 fi
 
+TTYD_PID=""
+EXP_PID=""
+ROS_PID=""
+shutdown_children() {
+  local exit_code=$?
+  local pid
+  trap - EXIT INT TERM
+  for pid in "${ROS_PID}" "${TTYD_PID}" "${EXP_PID}"; do
+    [ -n "$pid" ] || continue
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  for pid in "${ROS_PID}" "${TTYD_PID}" "${EXP_PID}"; do
+    [ -n "$pid" ] || continue
+    wait "$pid" 2>/dev/null || true
+  done
+  exit "$exit_code"
+}
+trap shutdown_children EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
 # ttyd serves a writable bash PTY per WebSocket connection on :7681.
 # Each terminal runs inside a named tmux session (via uberos-term) so a
 # reconnect — popping the panel into its own window, docking it elsewhere, or
@@ -59,14 +80,12 @@ TTYD_PID=$!
 
 # Optional SLAM experiment API: start only when services/experiment is mounted.
 # SLAM 실험 API (선택): services/experiment 가 마운트된 경우에만 기동한다.
-EXP_PID=""
 if [ -f /experiment/server.py ]; then
   python3 /experiment/server.py &
   EXP_PID=$!
 fi
 
-# Forward termination to child processes for a clean shutdown.
-trap 'kill -TERM "${TTYD_PID}" 2>/dev/null || true; if [ -n "${EXP_PID:-}" ]; then kill -TERM "${EXP_PID}" 2>/dev/null || true; fi' TERM INT
-
-# rosbridge exposes the ROS graph over WebSocket on :9090 (foreground).
-exec ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9090
+# rosbridge exposes the ROS graph over WebSocket on :9090.
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9090 &
+ROS_PID=$!
+wait "$ROS_PID"

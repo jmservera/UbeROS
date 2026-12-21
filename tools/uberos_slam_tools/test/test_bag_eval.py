@@ -64,10 +64,14 @@ def main():
     check('lookup: disconnected frame is None / lookup: 연결 없는 프레임은 None',
           bag_eval.lookup(edges, 'map', 'nope') is None)
 
+    q = yaw_quat(math.pi / 2)
     msg = SimpleNamespace(
         info=SimpleNamespace(
             width=2, height=2, resolution=0.05,
-            origin=SimpleNamespace(position=SimpleNamespace(x=-1.0, y=-2.0))),
+            origin=SimpleNamespace(
+                position=SimpleNamespace(x=-1.0, y=-2.0),
+                orientation=SimpleNamespace(
+                    x=q[0], y=q[1], z=q[2], w=q[3]))),
         # ROS origin is bottom-left: row 0 = minimum y. -1 unknown, 0 free, 100 occupied.
         # ROS origin 은 좌하단: 행 0 = y 최소. -1 unknown, 0 free, 100 occupied.
         data=[0, 100, -1, 0],
@@ -84,8 +88,12 @@ def main():
               list(raw.split(b'\n', 3)[3]) == [205, 254, 254, 0])
         with open(os.path.join(tmp, 'map.yaml'), encoding='utf-8') as handle:
             yaml_text = handle.read()
-        check('write_map: yaml resolution/origin',
-              'resolution: 0.05' in yaml_text and 'origin: [-1.0, -2.0, 0.0]' in yaml_text)
+        origin_line = next(line for line in yaml_text.splitlines() if line.startswith('origin: '))
+        origin_values = [float(value) for value in origin_line.removeprefix('origin: [').rstrip(']').split(', ')]
+        check('write_map: yaml resolution/origin yaw',
+              'resolution: 0.05' in yaml_text
+              and origin_values[:2] == [-1.0, -2.0]
+              and math.isclose(origin_values[2], math.pi / 2))
 
     print()
     if all(CHECKS):

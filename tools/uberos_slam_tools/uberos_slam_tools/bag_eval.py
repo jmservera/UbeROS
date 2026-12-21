@@ -22,6 +22,7 @@ Usage:
       --out /ros_ws/results/run1/offline --gt /ros_ws/results/run1/gt.tum
 """
 import argparse
+import math
 import os
 import subprocess
 import sys
@@ -135,10 +136,14 @@ def write_map(msg, out_dir):
         handle.write(b'P5\n%d %d\n255\n' % (width, height))
         handle.write(image.tobytes())
     origin = msg.info.origin
+    orientation = origin.orientation
+    yaw = math.atan2(
+        2.0 * (orientation.w * orientation.z + orientation.x * orientation.y),
+        1.0 - 2.0 * (orientation.y * orientation.y + orientation.z * orientation.z))
     with open(os.path.join(out_dir, 'map.yaml'), 'w', encoding='utf-8') as handle:
         handle.write('image: map.pgm\n')
         handle.write(f'resolution: {msg.info.resolution}\n')
-        handle.write(f'origin: [{origin.position.x}, {origin.position.y}, 0.0]\n')
+        handle.write(f'origin: [{origin.position.x}, {origin.position.y}, {yaw}]\n')
         handle.write('negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n')
     return path
 

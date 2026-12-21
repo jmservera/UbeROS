@@ -188,7 +188,11 @@ for _ in {1..20}; do
     kill -0 -- "-$SIM_PID" 2>/dev/null || break
     sleep 1
 done
-SIM_PID=""
+if ! kill -0 -- "-$SIM_PID" 2>/dev/null; then
+    SIM_PID=""
+else
+    echo "  [Warning] Simulator process group is still running; cleanup will retry /   [경고] 시뮬레이터 프로세스 그룹이 아직 실행 중이며 정리를 재시도합니다"
+fi
 
 if [ -s "$OUT/est.tum" ]; then
     if [ -s "$OUT/gt.tum" ]; then
@@ -201,9 +205,14 @@ if [ -s "$OUT/est.tum" ]; then
     fi
     ros2 run uberos_slam_tools eval_slam \
         --est "$OUT/est.tum" --ref "$REF" --out "$OUT" --ref-label "$REF_LABEL" \
-        || echo "  [Warning] Evaluation failed /   [경고] 평가 실패"
+        || { echo "ERROR: Evaluation failed / ERROR: 평가 실패"; exit 1; }
 else
-    echo "  [Warning] est.tum is empty /   [경고] est.tum 이 비어 있음"
+    echo "ERROR: est.tum is empty / ERROR: est.tum 이 비어 있음"
+    exit 1
+fi
+if [ ! -s "$OUT/metrics.md" ]; then
+    echo "ERROR: metrics.md was not produced / ERROR: metrics.md 가 생성되지 않았습니다"
+    exit 1
 fi
 
 echo

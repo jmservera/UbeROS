@@ -22,7 +22,8 @@
 
   let status = $state({ state: 'idle', run_id: null, metrics: {}, exit_code: null, timed_out: false });
   let runs = $state([]);
-  let error = $state('');
+  let actionError = $state('');
+  let pollError = $state('');
   let log = $state('');
   let showLog = $state(false);
   let duration = $state(45);
@@ -50,13 +51,14 @@
       status = await call('/status');
       runs = (await call('/results')).runs ?? [];
       if (showLog) log = (await call('/log')).log ?? '';
-      error = '';
+      pollError = '';
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      pollError = err instanceof Error ? err.message : String(err);
     }
   }
 
   async function start() {
+    actionError = '';
     busy = true;
     try {
       await call('/start', {
@@ -65,7 +67,7 @@
         body: JSON.stringify({ duration: Number(duration) }),
       });
     } catch (err) {
-      error = err.message;
+      actionError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
       refresh();
@@ -73,11 +75,12 @@
   }
 
   async function stop() {
+    actionError = '';
     busy = true;
     try {
       await call('/stop', { method: 'POST' });
     } catch (err) {
-      error = err.message;
+      actionError = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
       refresh();
@@ -85,6 +88,7 @@
   }
 
   async function evaluate(runId) {
+    actionError = '';
     evaluating = runId;
     try {
       await call(`/runs/${runId}/evaluate`, {
@@ -93,7 +97,7 @@
         body: '{}',
       });
     } catch (err) {
-      error = err.message;
+      actionError = err instanceof Error ? err.message : String(err);
     } finally {
       evaluating = '';
       refresh();
@@ -154,8 +158,8 @@
     <button onclick={stop} disabled={busy || !running}>Stop</button>
   </div>
 
-  {#if error}
-    <p class="slam-error">{error}</p>
+  {#if actionError || pollError}
+    <p class="slam-error">{actionError || pollError}</p>
   {/if}
 
   {#if Object.keys(status.metrics ?? {}).length}

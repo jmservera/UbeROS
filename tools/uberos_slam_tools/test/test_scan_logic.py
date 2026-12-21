@@ -35,6 +35,10 @@ def main():
           scan_logic.closest_in_sector([0.05], 0.0, 1.0, 0.1, 3.5, 0.6) == inf)
     check('closest_in_sector: ignore rear rays / closest_in_sector: 뒤쪽 광선 무시',
           scan_logic.closest_in_sector([0.5], math.pi, 1.0, 0.1, 3.5, 0.6) == inf)
+    check('closest_in_sector: normalize wrapped forward rays / '
+          'closest_in_sector: 2π 경계를 넘는 전방 광선 정규화',
+          scan_logic.closest_in_sector(
+              [0.2], 2 * math.pi - 0.1, 0.1, 0.1, 3.5, 0.2) == 0.2)
 
     picks = []
 

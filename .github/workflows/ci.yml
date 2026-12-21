@@ -155,7 +155,9 @@ jobs:
           docker run --rm --entrypoint bash -e PYTHONDONTWRITEBYTECODE=1 \
             -e PYTHONPATH=/pkg \
             -v "$PWD/tools/uberos_slam_tools:/pkg:ro" uberos-ros:latest -lc '
+              set -eo pipefail
               source /opt/ros/$ROS_DISTRO/setup.bash
+              set -u
               cd /pkg
               for test in test/test_eval_slam.py test/test_eval_slam_edge.py \
                           test/test_tum.py test/test_scan_logic.py \

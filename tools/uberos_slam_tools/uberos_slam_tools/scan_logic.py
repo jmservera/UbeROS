@@ -17,6 +17,7 @@ def closest_in_sector(ranges, angle_min, angle_increment, range_min, range_max, 
         if not math.isfinite(r) or r < range_min or r > range_max:
             continue
         angle = angle_min + i * angle_increment
+        angle = (angle + math.pi) % math.tau - math.pi
         if abs(angle) <= sector and r < closest:
             closest = r
     return closest

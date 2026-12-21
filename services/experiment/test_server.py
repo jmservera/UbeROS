@@ -36,6 +36,7 @@ import unittest
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 BASE = tempfile.mkdtemp(prefix='exp-api-test-')
 RESULTS = os.path.join(BASE, 'results')
@@ -94,12 +95,24 @@ class ExperimentApiTest(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=15) as res:
                 return res.status, res.read().decode()
         except urllib.error.HTTPError as err:
-            return err.code, err.read().decode()
+            try:
+                return err.code, err.read().decode()
+            finally:
+                err.close()
+
+    def make_evaluable_run(self, run_id):
+        run_dir = os.path.join(RESULTS, run_id)
+        bag = os.path.join(run_dir, 'bag')
+        os.makedirs(bag, exist_ok=True)
+        with open(os.path.join(bag, 'metadata.yaml'), 'w', encoding='utf-8') as handle:
+            handle.write('rosbag2_bagfile_information: {}\n')
+        return run_dir
 
     def test_index_and_health(self):
         code, body = self.request('GET', '/')
         self.assertEqual(code, 200)
         self.assertIn('SLAM Lab', body)
+        self.assertIn("log.log ?? ''", body)
         code, body = self.request('GET', '/healthz')
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(body), {'status': 'ok'})
@@ -128,6 +141,16 @@ class ExperimentApiTest(unittest.TestCase):
         self.assertEqual(self.request('POST', '/api/start', {'duration': 30})[0], 409)
         self.assertEqual(self.request('POST', '/api/stop')[0], 200)
         self.wait_idle()
+
+    def test_start_rejected_while_evaluation_is_active(self):
+        self.wait_idle()
+        self.manager.eval_lock.acquire()
+        try:
+            code, body = self.request('POST', '/api/start', {'duration': 30})
+        finally:
+            self.manager.eval_lock.release()
+        self.assertEqual(code, 409)
+        self.assertIn('Re-evaluation is in progress', json.loads(body)['error'])
 
     def test_duration_clamped(self):
         self.wait_idle()
@@ -160,6 +183,39 @@ class ExperimentApiTest(unittest.TestCase):
         code, _ = self.request('POST', '/api/start', raw=b'{not json')
         self.assertEqual(code, 400)
 
+    def test_non_object_and_invalid_numeric_bodies_return_400(self):
+        cases = [
+            ('/api/start', b'[]'),
+            ('/api/start', b'null'),
+            ('/api/start', b'{"duration": null}'),
+            ('/api/start', b'{"duration": true}'),
+            ('/api/start', b'{"duration": 1e10000}'),
+            ('/api/runs/20200101-000000/evaluate', b'[]'),
+            ('/api/runs/20200101-000000/evaluate', b'{"delta": null}'),
+            ('/api/runs/20200101-000000/evaluate', b'{"delta": 1e10000}'),
+        ]
+        for path, raw in cases:
+            with self.subTest(path=path, raw=raw):
+                code, _ = self.request('POST', path, raw=raw)
+                self.assertEqual(code, 400)
+
+    def test_non_finite_metrics_are_json_null(self):
+        run_id = '20261221-120000'
+        run_dir = os.path.join(RESULTS, run_id)
+        os.makedirs(run_dir, exist_ok=True)
+        with open(os.path.join(run_dir, 'metrics.md'), 'w', encoding='utf-8') as handle:
+            handle.write('| metric | value |\n|---|---|\n| rpe_trans_rmse_m | nan |\n')
+        with self.manager.lock:
+            previous_run_id = self.manager.run_id
+            self.manager.run_id = run_id
+        try:
+            code, body = self.request('GET', '/api/status')
+        finally:
+            with self.manager.lock:
+                self.manager.run_id = previous_run_id
+        self.assertEqual(code, 200)
+        self.assertIsNone(json.loads(body)['metrics']['rpe_trans_rmse_m'])
+
     def test_evaluate_unknown_run_409(self):
         self.wait_idle()
         code, _ = self.request('POST', '/api/runs/20200101-000000/evaluate', {})
@@ -174,6 +230,73 @@ class ExperimentApiTest(unittest.TestCase):
         code, _ = self.request('POST', '/api/runs/20200101-000000/evaluate', {'delta': 0})
         self.assertEqual(code, 400)
 
+    def test_evaluate_sources_overlay_and_ignores_empty_ground_truth(self):
+        self.wait_idle()
+        run_id = '20261221-120001'
+        run_dir = self.make_evaluable_run(run_id)
+        with open(os.path.join(run_dir, 'gt.tum'), 'w', encoding='utf-8'):
+            pass
+        with open(os.path.join(WS, 'install/setup.bash'), 'w', encoding='utf-8') as handle:
+            handle.write('export TEST_OVERLAY_VALUE=loaded\n')
+        fake_bin = os.path.join(BASE, 'fake-bin')
+        os.makedirs(fake_bin, exist_ok=True)
+        executable = os.path.join(fake_bin, 'ros2')
+        with open(executable, 'w', encoding='utf-8') as handle:
+            handle.write(
+                '#!/usr/bin/env bash\n'
+                'printf "%s\\n" "${TEST_OVERLAY_VALUE:-missing}" > "$OVERLAY_CAPTURE"\n'
+                'printf "%s\\n" "$@" > "$ARGS_CAPTURE"\n')
+        os.chmod(executable, 0o755)
+        overlay_capture = os.path.join(BASE, 'overlay.txt')
+        args_capture = os.path.join(BASE, 'args.txt')
+        with patch.dict(os.environ, {
+            'PATH': fake_bin + os.pathsep + os.environ.get('PATH', ''),
+            'OVERLAY_CAPTURE': overlay_capture,
+            'ARGS_CAPTURE': args_capture,
+        }):
+            self.manager.evaluate(run_id)
+        with open(overlay_capture, encoding='utf-8') as handle:
+            self.assertEqual(handle.read().strip(), 'loaded')
+        with open(args_capture, encoding='utf-8') as handle:
+            self.assertNotIn('--gt', handle.read().splitlines())
+
+    def test_evaluate_timeout_kills_the_process_group(self):
+        self.wait_idle()
+        run_id = '20261221-120002'
+        self.make_evaluable_run(run_id)
+        fake_bin = os.path.join(BASE, 'timeout-bin')
+        os.makedirs(fake_bin, exist_ok=True)
+        marker = os.path.join(BASE, 'surviving-child')
+        child_code = (
+            'import pathlib, signal, sys, time; '
+            'signal.signal(signal.SIGTERM, signal.SIG_IGN); '
+            'time.sleep(2); pathlib.Path(sys.argv[1]).write_text("survived")')
+        executable = os.path.join(fake_bin, 'ros2')
+        with open(executable, 'w', encoding='utf-8') as handle:
+            handle.write(
+                '#!/usr/bin/env python3\n'
+                'import os, subprocess, sys, time\n'
+                f'subprocess.Popen([sys.executable, "-c", {child_code!r}, '
+                'os.environ["CHILD_MARKER"]])\n'
+                'time.sleep(30)\n')
+        os.chmod(executable, 0o755)
+        original_timeout = server.EVAL_TIMEOUT
+        original_grace = server.EVAL_TERMINATION_GRACE
+        server.EVAL_TIMEOUT = 0.3
+        server.EVAL_TERMINATION_GRACE = 0.1
+        try:
+            with patch.dict(os.environ, {
+                'PATH': fake_bin + os.pathsep + os.environ.get('PATH', ''),
+                'CHILD_MARKER': marker,
+            }):
+                with self.assertRaisesRegex(RuntimeError, 'timed out'):
+                    self.manager.evaluate(run_id)
+        finally:
+            server.EVAL_TIMEOUT = original_timeout
+            server.EVAL_TERMINATION_GRACE = original_grace
+        time.sleep(2.1)
+        self.assertFalse(os.path.exists(marker))
+
     def test_evaluate_while_running_409(self):
         self.wait_idle()
         code, _ = self.request('POST', '/api/start', {'duration': 30})
@@ -182,6 +305,12 @@ class ExperimentApiTest(unittest.TestCase):
         self.assertEqual(code, 409)
         self.request('POST', '/api/stop')
         self.wait_idle()
+
+    def test_shutdown_stops_an_active_experiment(self):
+        manager = server.ExperimentManager()
+        manager.start(30)
+        manager.shutdown()
+        self.assertIsNotNone(manager.proc.poll())
 
 
 class PruneResultsTest(unittest.TestCase):
