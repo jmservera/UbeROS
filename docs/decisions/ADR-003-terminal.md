@@ -1,7 +1,7 @@
 # ADR-003: Terminal Transport
 
 - Status: Accepted — Implemented
-- Implementation: `services/ros` (ttyd 1.7.7 + tmux via `uberos-term.sh`); terminal ports stay internal
+- Implementation: `services/ros`, `services/gazebo`, and `services/turtlesim` (ttyd + tmux via `services/terminal`); terminal ports stay internal
 - Date: 2026-07-17
 - Deciders: jmservera (product), Switch (technical)
 - Related: PRD U-D3, research R7
@@ -26,3 +26,16 @@ custom code. Each browser connection gets an independent shell (F-05).
   an arm64/x86_64 mismatch (research RISK-7).
 - Guacamole/SSH remains an option only if enterprise access control is needed
   later.
+
+## Implementation update (2026-12-21)
+
+The same container-local transport also provides Gazebo and Turtlesim
+terminals. Each target runs its own supervised ttyd server and tmux sessions;
+the proxy exposes fixed routes for the simulator terminals while preserving the
+existing ROS route. No terminal container needs Docker socket access, and no
+terminal port is published on the host.
+
+New shells source the target's ROS distribution and, when present, the ROS
+workspace or Gazebo bridge overlay. A panel retains its target and tmux session
+across reconnects and pop-outs while the target container is running. Stopping
+or restarting that container ends its sessions.
