@@ -16,6 +16,8 @@ UbeROS delivers a complete, containerized ROS 2 workspace, physics simulator,
 browser code editor, terminals, and a canvas window manager, reachable from a
 standard web browser with no local install beyond Docker.
 
+See the [contribution guide](CONTRIBUTING.md) to submit changes or report bugs.
+
 ![Screenshot of the UbeROS window manager canvas with four panels: Simulator, Terminal, Code Editor, and ROS Status](docs/images/screenshot.png)
 
 ## Quick start
@@ -98,15 +100,104 @@ Settings live in `.env` (committed defaults contain no secrets):
 | Variable | Default | Purpose |
 |---|---|---|
 | `ROS_DISTRO` | `kilted` | ROS 2 distribution (switch to `jazzy` as fallback) |
-| `GZ_RELEASE` | `ionic` | Gazebo release (switch to `harmonic` with Jazzy) |
+| `GZ_RELEASE` | empty | ROS-recommended Gazebo release; optional explicit selection |
+| `GAZEBO_BASE_IMAGE` | `ros:${ROS_DISTRO}-ros-base` | Base image for the Gazebo source build; must contain the selected ROS distribution |
+| `GAZEBO_EXPERIMENTAL` | `0` | Set to `1` to attempt untested ROS/Gazebo combinations |
+| `GZ_VENDOR_REF` | empty | Experimental override for the Gazebo vendor Git branch |
 | `UBEROS_PORT` | `8080` | Host port for the proxy |
 | `UBEROS_WORKSPACE` | `$HOME/uberos-workspace` | Host ROS workspace bind-mounted at `/ros_ws/src` |
 | `UBEROS_GPU` | `none` | GPU overlay `install.sh` applies (`none`, `nvidia`, `intel`, `wsl`) |
 | `UBEROS_LEARNING_PACKAGES` | `turtlesim` | Optional learning-package images and services selected by the installer (`turtlesim` or `none`) |
+| `UBEROS_DOCKER_SOCKET` | `/var/run/docker.sock` | Daemon-host Unix socket mounted by control; `install.sh` detects native rootless Docker when unset |
 | `ROS_DOMAIN_ID` | `42` | DDS domain (cross-platform-safe range) |
 | `UBEROS_AUTH` | `off` | Set to `basic` to enable proxy authentication |
 | `UBEROS_SERVICES` | `ros,gazebo,editor,frontend` | Services the system menu may reset |
 | `NPM_REGISTRY` | public npm | npm registry for image builds; point at a proxy in `.env` |
+
+### ROS and Gazebo versions
+
+For source builds, leave `GZ_RELEASE` empty to install the Gazebo release
+recommended by ROS: Kilted uses Ionic and Jazzy uses Harmonic. You can also
+set the matching release explicitly. Kilted with Harmonic is supported as a
+non-default combination and builds its ROS bridge from source, so its build
+takes longer. Other combinations are rejected by default.
+
+To attempt an **untested** combination, set `GAZEBO_EXPERIMENTAL=1` along with
+`ROS_DISTRO` and `GZ_RELEASE`, then rebuild. For example:
+
+```dotenv
+ROS_DISTRO=jazzy
+GZ_RELEASE=ionic
+GAZEBO_EXPERIMENTAL=1
+```
+
+Non-default combinations install Gazebo from OSRF packages and build the ROS
+bridge from source. Harmonic, Ionic and Jetty select their matching vendor
+branches automatically; for another Gazebo release, set `GZ_VENDOR_REF` to
+the corresponding vendor branch. The override applies only to source-built
+non-default pairings; see the [Gazebo vendor package guidance](https://gazebosim.org/docs/latest/ros2_gz_vendor_pkgs/#installing-non-default-gazebo-ros-2-pairings-with-vendor-packages).
+The selected ROS base, OSRF packages,
+vendor branch and `ros_gz` branch must exist and be compatible. Even a
+successful build does not guarantee that the bridge or simulator works; verify
+the scene and ROS topics. Experimental combinations are unsupported and can
+fail to build or run. They may take considerably longer to build.
+
+Existing configurations that set `GZ_RELEASE=ionic` must clear it or change it
+to `harmonic` when switching to Jazzy. After changing either setting, rebuild
+the source images with `docker compose build` and recreate the services with
+`docker compose up -d`.
+
+Release bundles use prebuilt images: changing these build-time settings cannot
+change the software inside a published image. Use a source build to select a
+different ROS/Gazebo combination.
+
+The **About** dialog shows the running ROS distribution and base package,
+Gazebo Sim version, and each service's image information. A Gazebo release
+family is inferred from the Sim major version; it is not proof of all installed
+Gazebo libraries. The dialog refreshes while open. Older or custom images that
+do not report their versions, stopped services, and inaccessible Docker data
+are shown as unavailable. Rebuild and recreate the affected services to enable
+reporting after upgrading.
+
+### Docker socket access (including WSL)
+
+The control service needs Docker API access for simulator launch/stop and service
+restart. The installer detects the daemon type, saves `UBEROS_DOCKER_SOCKET`, and
+checks access **from inside the control image** before starting the stack:
+
+| Docker setup | Socket selection |
+|---|---|
+| Native rootful Docker, including Engine installed directly in WSL | `/var/run/docker.sock` |
+| Native rootless Docker, including Engine installed directly in WSL | Active Unix endpoint, usually `/run/user/<uid>/docker.sock` |
+| Docker Desktop on Windows with WSL integration, or Docker Desktop on macOS/Linux | `/var/run/docker.sock` inside the daemon VM |
+
+Bind sources resolve on the **daemon host**, which can be a different WSL
+distribution or VM. Do not substitute Docker Desktop's client-side socket path
+or Windows named pipe. Enable Desktop's WSL integration for your distribution.
+GPU overlays do not affect socket selection.
+
+For an existing installation, re-run `./install.sh` to detect and persist the
+socket when the setting is empty. Explicit settings are preserved; clear an old
+value when switching daemon types. A remote rootless daemon (SSH/TCP) requires
+an explicit absolute socket path on that daemon's host. The installer also checks
+that the mounted socket reaches the same daemon as the Docker CLI.
+In `.env`, use a literal, single-line socket path (optionally quoted); the
+installer does not support interpolation for this setting.
+
+For manual Compose startup with native rootless Docker, set the daemon-host
+socket in `.env`, for example `UBEROS_DOCKER_SOCKET=/run/user/1000/docker.sock`,
+then recreate only control:
+
+```bash
+docker compose up -d --no-deps --force-recreate control
+# Include your existing -f compose.yaml -f compose.override.wsl.yaml flags if used.
+curl -fsS http://localhost:8080/control/simulators
+```
+
+Do not use `chmod 666`, privileged containers, or disable Docker isolation to
+fix `connect EACCES /var/run/docker.sock`. A successful control healthcheck only
+proves HTTP liveness; the installer socket check verifies Docker access.
+`--dry-run` stays Docker-free and does not auto-detect the socket.
 
 ### Simulators (runtime)
 
@@ -259,6 +350,12 @@ docker compose up -d --build proxy control
 With auth enabled the workspace menu shows a **Logout** action that clears the
 stored credentials and forces re-authentication.
 
+## Creating a release
+
+Maintainers can follow the end-to-end release procedure in
+[RELEASE.md](RELEASE.md). The [versioning policy](docs/VERSIONING.md) explains
+version selection and the supported release-tag format.
+
 ## Verifying a release
 
 Release artifacts are signed keyless through GitHub Actions OIDC and the Sigstore
@@ -316,6 +413,7 @@ reports for Apple-silicon support are especially appreciated.
 
 > **Note:** The primary ROS distribution (Kilted) passed SPIKE-A image and
 > package verification. See [ADR-001](docs/decisions/ADR-001-ros-distro.md).
-> Current implementation defaults are `ROS_DISTRO=kilted` and
-> `GZ_RELEASE=ionic`. If a compatibility rollback is needed, set
-> `ROS_DISTRO=jazzy` and `GZ_RELEASE=harmonic`.
+> Current source-build defaults are `ROS_DISTRO=kilted` and an empty
+> `GZ_RELEASE`, which selects Ionic. Set `ROS_DISTRO=jazzy` for the
+> ROS-recommended Jazzy/Harmonic combination. Gazebo selection is documented
+> in [ADR-012](docs/decisions/ADR-012-gazebo-version-selection.md).

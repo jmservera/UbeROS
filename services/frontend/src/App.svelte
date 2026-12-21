@@ -14,7 +14,7 @@
     LAYOUT_PRESETS,
     LAYOUTS,
   } from './lib/panels.js';
-  import { getConfig, getServices, getSimulators, restartService, launchSimulator, stopSimulator, getSettings, saveSettings, getVersion } from './lib/control.js';
+  import { getConfig, getServices, getSimulators, restartService, launchSimulator, stopSimulator, getSettings, saveSettings, getVersion, getRuntimeVersions } from './lib/control.js';
 
   const LAYOUT_KEY = 'uberos.layout.v1';
   const LAYOUT_KEYS = Object.keys(LAYOUTS);
@@ -79,11 +79,12 @@
   let configError = '';
 
   // --- Help ▸ About dialog (Theme G, FR-G3) ------------------------------
-  // Surfaces the running UbeROS version from the control plane's /version
-  // endpoint (UBEROS_VERSION, defaults to `dev`) so operators can confirm which
-  // release they are running.
-  let showAbout = false; // dialog visibility (FR-G3)
-  let version = 'dev'; // running version fetched from GET /control/version
+  let showAbout = false;
+  let version = null;
+  let runtimeVersions = null;
+  let aboutError = '';
+  let aboutTimer;
+  let aboutRequest;
 
   const factories = {
     terminal: buildTerminalPanel,
@@ -382,16 +383,40 @@
     showConfig = false;
   }
 
-  // Open the About dialog and refresh the version from the control plane so the
-  // displayed value always reflects the running deployment (FR-G3).
+  async function refreshAbout() {
+    const request = new AbortController();
+    aboutRequest = request;
+    try {
+      const [currentVersion, currentRuntime] = await Promise.allSettled([
+        getVersion(request.signal), getRuntimeVersions(request.signal),
+      ]);
+      if (request.signal.aborted) return;
+      version = currentVersion.status === 'fulfilled' ? currentVersion.value : null;
+      runtimeVersions = currentRuntime.status === 'fulfilled' ? currentRuntime.value : null;
+      aboutError = currentVersion.status === 'rejected' || currentRuntime.status === 'rejected'
+        ? 'Some version information is unavailable. Check the control service and Docker connection.'
+        : '';
+    } finally {
+      if (showAbout && aboutRequest === request) {
+        aboutTimer = setTimeout(refreshAbout, 5000);
+      }
+    }
+  }
+
   function openAbout() {
     showAbout = true;
     closeMenu();
-    getVersion().then((v) => { version = v; });
+    version = null;
+    runtimeVersions = null;
+    aboutError = '';
+    refreshAbout();
   }
 
   function closeAbout() {
     showAbout = false;
+    clearTimeout(aboutTimer);
+    aboutRequest?.abort();
+    aboutRequest = null;
   }
 
   // Validate the draft before saving (FR-C3). Server-side validation is the
@@ -724,9 +749,6 @@
       authEnabled = cfg.auth && cfg.auth !== 'off' && cfg.auth !== 'none';
     });
 
-    // Prime the About dialog's version so it is correct on first open (FR-G3).
-    getVersion().then((v) => { version = v; });
-
     // Load persisted system settings and apply their effects (Theme C).
     // Apply even in pop-out sub-windows so the theme stays consistent.
     loadSettings();
@@ -765,6 +787,7 @@
       container.removeEventListener('touchstart', startDrag, true);
       endDrag();
       clearTimeout(statusTimer);
+      closeAbout();
       stopSimPolling();
       channel?.close();
       layout.destroy();
@@ -992,8 +1015,41 @@
           <p class="about-tagline">ROS in your browser</p>
           <div class="cfg-row">
             <span class="cfg-label">Version</span>
-            <span class="cfg-readonly" data-testid="about-version">{version}</span>
+            <span class="cfg-readonly" data-testid="about-version">{version ?? (aboutError ? 'Unavailable' : 'Loading…')}</span>
           </div>
+          {#if aboutError}
+            <p class="cfg-error" role="status">{aboutError}</p>
+          {/if}
+          {#if runtimeVersions}
+            <div class="cfg-row">
+              <span class="cfg-label">ROS distribution</span>
+              <span class="cfg-readonly" data-testid="about-ros-distro">{runtimeVersions.ros.distro ?? 'Unavailable'}</span>
+            </div>
+            <div class="cfg-row">
+              <span class="cfg-label">ROS base package</span>
+              <span class="cfg-readonly" data-testid="about-ros-version">{runtimeVersions.ros.packageVersion ?? 'Unavailable'}</span>
+            </div>
+            <div class="cfg-row">
+              <span class="cfg-label">Gazebo Sim</span>
+              <span class="cfg-readonly" data-testid="about-gazebo-version">{runtimeVersions.gazebo.simVersion ?? 'Unavailable'}</span>
+            </div>
+            <div class="cfg-row">
+              <span class="cfg-label">Gazebo release family</span>
+              <span class="cfg-readonly" data-testid="about-gazebo-family">{runtimeVersions.gazebo.releaseFamily ? `${runtimeVersions.gazebo.releaseFamily} (inferred)` : 'Unknown'}</span>
+            </div>
+            <div class="cfg-row">
+              <span class="cfg-label">Gazebo ROS distribution</span>
+              <span class="cfg-readonly" data-testid="about-gazebo-ros">{runtimeVersions.gazebo.rosDistro ?? 'Unavailable'}</span>
+            </div>
+            <h3 class="modal-group">Service images</h3>
+            {#each runtimeVersions.services as service}
+              <div class="about-service">
+                <strong>{service.name}</strong> ({service.state})
+                <div class="cfg-readonly">Container OCI version label: {service.version ?? 'Unavailable'} · {service.image ?? 'Image unavailable'}</div>
+                <div class="cfg-readonly">{service.imageId ?? 'Image ID unavailable'}</div>
+              </div>
+            {/each}
+          {/if}
         </div>
         <footer class="modal-foot">
           <span class="foot-spacer"></span>
@@ -1295,6 +1351,12 @@
   .cfg-readonly {
     color: var(--uberos-muted);
     font-family: "Cascadia Code", "Consolas", monospace;
+  }
+
+  .about-service {
+    padding: 0.3rem 0;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
   }
 
   .cfg-hint {

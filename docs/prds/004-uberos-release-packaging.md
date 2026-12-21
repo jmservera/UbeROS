@@ -2,14 +2,17 @@
 title: UbeROS Release, Packaging and Distribution Product Requirements Document
 description: Product requirements for a semantic-versioned release pipeline that publishes container images to ghcr.io and a release bundle to GitHub Releases, a dual-mode installer (released packages or local source), workspace decoupling, version transparency, and configurable optional packages.
 author: jmservera
-ms.date: 2026-07-26
+ms.date: 2026-12-20
 ms.topic: concept
 ---
 
 <!-- markdownlint-disable-file -->
 <!-- markdown-table-prettify-ignore-start -->
 ## UbeROS Release, Packaging and Distribution - Product Requirements Document (PRD)
-Version 1.0.0 | Status Approved | Owner jmservera | Team Squad | Target Next iteration | Lifecycle Approved
+Version 1.1.0 | Status Approved | Owner jmservera | Team Squad | Target Next iteration | Lifecycle Approved
+
+Release-tag revision (2026-12-20, approved by jmservera): FR-A1 replaces
+version 1.0.0's allowance for build metadata with the OCI-compatible subset.
 
 ## Progress Tracker
 | Phase | Done | Gaps | Updated |
@@ -93,7 +96,7 @@ checkout to build and test the same flow with no published packages.
 ## 4. Scope
 ### In Scope
 * A **release pipeline** (GitHub Actions) triggered on a `v*` Git tag that builds, versions, and publishes all artifacts.
-* **Semantic versioning** (semver 2.0.0) derived from the Git tag, including `-beta` pre-releases and build metadata.
+* **Semantic versioning** (SemVer 2.0.0) derived from the Git tag, including `-beta` pre-releases. Build metadata remains valid SemVer generally, but release tags exclude `+build` because the pipeline uses the version directly as an OCI image tag.
 * Publishing **per-service container images** to **ghcr.io** tagged with the release version.
 * A **release bundle** (release compose file, installer, `.env` template, checksums, release notes) attached to a **GitHub Release**.
 * A **dual-mode installer**: release mode (pull pinned images) and local mode (build from source, no packages).
@@ -105,7 +108,7 @@ checkout to build and test the same flow with no published packages.
 * **Re-run/upgrade** support (idempotent installer) and **checksum** verification.
 ### Out of Scope (justify if empty)
 * Third-party marketplaces / OS package managers (apt, brew, winget).
-* Artifact **signing** — deferred to the Security & Quality track (Issue #15); checksums cover integrity now.
+* Artifact **signing** was deferred to the Security & Quality track (Issue #15) when this PRD was approved; it was subsequently implemented under [ADR-011](../decisions/ADR-011-release-signing.md). Checksums remain part of the release bundle.
 * Auto-update/self-update daemons (installer re-run is the upgrade path).
 * **ARM/Apple-silicon (arm64)** images/installer — deferred; the README invites tester help.
 * Changing the single-proxy topology or host-publishing backend ports.
@@ -118,10 +121,10 @@ checkout to build and test the same flow with no published packages.
 * Init constraints hold: single ingress, backend ports internal, single-user now, multi-user not precluded.
 ### Decisions (resolved from the BRD, 2026-07-26)
 * **Registry:** ghcr.io (BRD §10.1). **Channel:** GitHub Releases; the bundle is the distributable (BRD §10.2).
-* **Version source:** Git tag (BRD §10.3). **Phase:** early beta; initial version **`0.4.0-beta`** (BRD §10.4).
+* **Version source:** Git tag (BRD §10.3). **Compatibility:** `0.x` releases do not guarantee backward compatibility; `v0.4.0`'s product GA/non-prerelease designation does not change that policy, and `1.0.0` is the first backward-compatibility-guaranteeing release (BRD §10.4).
 * **Optional packages:** configurable selection in scope (BRD §10.5); building the packages themselves is not.
 * **Optional packages:** editor extensions (#30) are always installed in the editor image (not selectable); learning packages (#19) are optional at build and published as per-package release images (turtlesim only, for now).
-* **Signing:** deferred to Issue #15 (BRD §10.6). **First-run:** < 5 min on a clean host (BRD §10.7).
+* **Signing:** deferred at approval to Issue #15 (BRD §10.6); subsequently implemented under ADR-011. **First-run:** < 5 min on a clean host (BRD §10.7).
 * **Platform:** x86_64 incl. GPU overlays now; ARM/Apple-silicon deferred (BRD §10.8).
 ### Constraints
 * Single reverse proxy; backend ports never host-published.
@@ -195,7 +198,7 @@ stays clean during normal use.
 ### 7.1 Theme A — Semantic versioning (Git tag)
 | FR ID | Requirement | Goals | Priority | Acceptance | BR |
 |-------|-------------|-------|----------|-----------|----|
-| FR-A1 | Versions follow semver 2.0.0 (`MAJOR.MINOR.PATCH`, optional `-prerelease` and `+build`). | G-002 | Must | Version strings validate against the semver grammar. | BR-002 |
+| FR-A1 | Versions follow SemVer 2.0.0. Release tags use `vMAJOR.MINOR.PATCH` with optional `-prerelease`; the version after `v` must be a valid OCI tag (at most 128 characters, no `+build`). | G-002 | Must | The workflow rejects malformed tags, build metadata, and oversized image tags before image builds. | BR-002 |
 | FR-A2 | The release version is derived from the Git tag (`v<version>`), the single source of truth. | G-002 | Must | The published artifacts' version equals the tag minus the leading `v`. | BR-002 |
 | FR-A3 | A documented rule maps change types (breaking/feature/fix) to version increments, including the `0.x` beta phase. | G-002 | Should | The repo documents the increment rules; a review step checks the bump. | BR-002 |
 | FR-A4 | Pre-release identifiers (e.g., `-beta`) are supported and ordered per semver precedence. | G-002 | Must | `0.4.0-beta` publishes and sorts before `0.4.0`. | BR-002 |
@@ -399,7 +402,7 @@ without packages from day one (BR-006).
 | Issue #29 | https://github.com/jmservera/UbeROS/issues/29 | Solution packaging / installer / workspace decoupling |
 | Issue #19 | https://github.com/jmservera/UbeROS/issues/19 | Configurable learning packages |
 | Issue #30 | https://github.com/jmservera/UbeROS/issues/30 | ROS/vscode packages in the editor |
-| Issue #15 | https://github.com/jmservera/UbeROS/issues/15 | Security & Quality (signing deferred here) |
+| Issue #15 | https://github.com/jmservera/UbeROS/issues/15 | Security & Quality (signing was deferred here; implementation is recorded in ADR-011) |
 | semver | https://semver.org | Versioning rules |
 | Compose | [compose.yaml](../../compose.yaml) | Service definitions, volumes, workspace mount |
 | Control plane | [services/control/server.js](../../services/control/server.js) | `/control/` API + `UBEROS_*` env, version endpoint host |

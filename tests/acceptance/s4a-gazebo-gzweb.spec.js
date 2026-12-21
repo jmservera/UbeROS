@@ -38,5 +38,6 @@ test.describe('S4a - Gazebo via gzweb', () => {
     // `connected` and mounts its Three.js <canvas> into #scene.
     await expect(status).toHaveText(/connected/i, { timeout: 45_000 });
     await expect(page.locator('#scene canvas').first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator('#meta')).toHaveText(/[1-9]\d* models?/, { timeout: 45_000 });
   });
 });

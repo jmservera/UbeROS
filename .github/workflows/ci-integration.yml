@@ -78,7 +78,7 @@ jobs:
         working-directory: tests
         run: npx playwright install --with-deps chromium
 
-      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9 + S15)
+      - name: Run acceptance tests (S1 + S2 + S3 + S4 + S5 + S5b + S7 + S9 + S14 + S15)
         working-directory: tests
         run: >
           npm test --
@@ -87,10 +87,12 @@ jobs:
           acceptance/s2-window-manager.spec.js
           acceptance/s3-terminal-ros.spec.js
           acceptance/s4-novnc-frame.spec.js
+          acceptance/s4a-gazebo-gzweb.spec.js
           acceptance/s5-popout-isolation.spec.js
           acceptance/s5b-popout-dockback.spec.js
           acceptance/s7-system-menu.spec.js
           acceptance/s9-service-reset.spec.js
+          acceptance/s14-theme-g-about.spec.js
           acceptance/s15-slam-lab.spec.js
           acceptance/s15-slam-lab-localization.spec.js
 

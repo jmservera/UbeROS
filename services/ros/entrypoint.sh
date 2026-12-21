@@ -30,6 +30,24 @@ if [ -n "${UBEROS_DISCOVERY_SERVER_HOST:-}" ] && [ -f /etc/ros/dds_discovery_act
   export FASTDDS_DEFAULT_PROFILES_FILE=/tmp/dds_discovery_active.xml
 fi
 
+if [[ -d /run/uberos-versions ]]; then
+  ros_base_version="$(timeout 5 dpkg-query -W -f='${Version}' "ros-${ROS_DISTRO}-ros-base")" || {
+    echo "WARNING: unable to determine the ROS base package version" >&2
+    ros_base_version=''
+  }
+  if version_tmp="$(mktemp /run/uberos-versions/.ros.XXXXXXXX)"; then
+    if ! { printf '%s\n' "${HOSTNAME:-}" "${ROS_DISTRO}" "${ros_base_version}" > "${version_tmp}" &&
+      mv -f "${version_tmp}" /run/uberos-versions/ros.info; }; then
+      echo "WARNING: unable to publish ROS version information" >&2
+      rm -f "${version_tmp}"
+    fi
+  else
+    echo "WARNING: unable to create ROS version report" >&2
+  fi
+else
+  echo "WARNING: ROS version report volume is unavailable" >&2
+fi
+
 # ttyd serves a writable bash PTY per WebSocket connection on :7681.
 # Each terminal runs inside a named tmux session (via uberos-term) so a
 # reconnect — popping the panel into its own window, docking it elsewhere, or

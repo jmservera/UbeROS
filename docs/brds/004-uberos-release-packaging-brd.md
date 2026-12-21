@@ -2,13 +2,16 @@
 title: UbeROS Release, Packaging and Distribution BRD
 description: Business requirements for a semantic-versioned release pipeline, distributable packages, and a guided installer that runs from released artifacts or from local source, with the ROS workspace decoupled from the repository.
 author: jmservera
-ms.date: 07/26/2026
+ms.date: 12/20/2026
 ms.topic: concept
 ---
 
 # UbeROS Release, Packaging and Distribution BRD
 
-Version 0.1.0 | Status Approved | Owner jmservera | Related [Workspace Management BRD](./001-uberos-workspace-management-brd.md) · [Workspace Enhancements BRD](./002-uberos-workspace-enhancements-brd.md) · [uberos-init PRD](../prds/001-uberos-init.md) · Issues [#29](https://github.com/jmservera/UbeROS/issues/29), [#19](https://github.com/jmservera/UbeROS/issues/19), [#30](https://github.com/jmservera/UbeROS/issues/30)
+Version 0.2.0 | Status Approved | Owner jmservera | Related [Workspace Management BRD](./001-uberos-workspace-management-brd.md) · [Workspace Enhancements BRD](./002-uberos-workspace-enhancements-brd.md) · [uberos-init PRD](../prds/001-uberos-init.md) · Issues [#29](https://github.com/jmservera/UbeROS/issues/29), [#19](https://github.com/jmservera/UbeROS/issues/19), [#30](https://github.com/jmservera/UbeROS/issues/30)
+
+Release-tag revision (2026-12-20, approved by jmservera): BR-002 replaces
+version 0.1.0's allowance for build metadata with the OCI-compatible subset.
 
 ## Progress Tracker
 
@@ -99,7 +102,7 @@ exercise the installer without first publishing packages.
 ### In Scope
 
 - An automated release pipeline that builds and publishes versioned packages when a Git release tag is pushed.
-- Semantic versioning ([semver.org](https://semver.org)) of all released artifacts, derived from the Git tag, including pre-release (`-beta`) and build-metadata handling.
+- Semantic versioning of all released artifacts derived from the Git tag, including pre-releases such as `-beta`, within the [OCI-compatible release-tag policy](../VERSIONING.md#git-tag-rule).
 - Publishing versioned container images for every service to GitHub Container Registry (ghcr.io).
 - A versioned release bundle (compose files, installer, environment template, checksums, release notes) distributed through GitHub Releases.
 - A guided installer supporting two modes: release mode (pull pinned published packages) and local mode (build from source, no packages required).
@@ -114,7 +117,7 @@ exercise the installer without first publishing packages.
 ### Out of Scope
 
 - Publishing to third-party marketplaces or OS package managers (apt, brew, winget) this iteration.
-- Signing artifacts with a code-signing/notarization authority; deferred to the Security & Quality track (Issue [#15](https://github.com/jmservera/UbeROS/issues/15)). Checksums are in scope now.
+- Signing artifacts with a code-signing/notarization authority was deferred to the Security & Quality track (Issue [#15](https://github.com/jmservera/UbeROS/issues/15)) when this BRD was approved; signing was subsequently implemented under [ADR-011](../decisions/ADR-011-release-signing.md). Checksums are in scope.
 - Auto-update/self-update daemons (installer re-run is the supported upgrade path).
 - ARM and Apple-silicon (arm64) images/installer support; deferred to a later iteration (README invites tester/developer help, especially for Apple silicon).
 - Changing the single-reverse-proxy topology or host-publishing backend ports.
@@ -150,7 +153,7 @@ exercise the installer without first publishing packages.
 | BR ID | Description | Linked Objective | Stakeholders | Acceptance Criteria | Priority |
 |-------|-------------|------------------|--------------|---------------------|----------|
 | BR-001 | An automated release pipeline builds and publishes all release artifacts when a Git version tag is pushed. | BO-3 | Release Manager, Squad | Pushing a version tag runs the pipeline to completion and produces the full artifact set with no manual build steps. | Must |
-| BR-002 | All released artifacts are versioned using Semantic Versioning 2.0.0 (`MAJOR.MINOR.PATCH`, with optional pre-release such as `-beta` and build metadata), derived from the Git tag as the single source of truth. | BO-2 | Release Manager | Version strings validate against semver.org rules, match the Git tag, and a documented rule maps change types to version increments. | Must |
+| BR-002 | All released artifacts are versioned using Semantic Versioning 2.0.0, derived from the Git tag as the single source of truth. Tags follow the [OCI-compatible release-tag policy](../VERSIONING.md#git-tag-rule): `vMAJOR.MINOR.PATCH` with an optional pre-release, without `+build`. | BO-2 | Release Manager | The release pipeline rejects tags outside the documented subset, every artifact version matches the Git tag minus `v`, and a documented rule maps change types to version increments. | Must |
 | BR-003 | The pipeline publishes a versioned container image for every service to GitHub Container Registry (ghcr.io), tagged with the release version. | BO-1, BO-2 | Release Manager, Platform Maintainer | For a given release, each service image is pullable from ghcr.io by its version tag. | Must |
 | BR-004 | The pipeline produces a versioned release bundle (compose file(s), installer, environment template, checksums, release notes/changelog) published as a GitHub Release. | BO-1, BO-3 | Release Manager | The GitHub Release for a version contains the bundle with all listed items and matching version metadata. | Must |
 | BR-005 | The installer can provision and start the stack from published packages (release mode) using version-pinned image references, without building from source. | BO-1, BO-4 | End user, Platform Maintainer | On a machine with no source checkout, the installer pulls pinned images and the stack becomes reachable through the proxy in under 5 minutes on a clean host. | Must |
@@ -192,9 +195,9 @@ exercise the installer without first publishing packages.
 1. Registry: per-service images publish to **GitHub Container Registry (ghcr.io)** alongside the repository (BR-003).
 2. Distribution channel: the versioned **release bundle** ships through **GitHub Releases** (BR-004); the bundle is the distributable (no standalone image tarball this iteration).
 3. Version source: the **Git tag** is the single source of truth for the release version (BR-002).
-4. Versioning phase: the product is in **early beta**, so the scheme uses semver **pre-release** identifiers (for example `-beta`) until a stable `1.0.0`. The **initial release version is `0.4.0-beta`**.
+4. Versioning phase: the product began in **early beta**, using SemVer **pre-release** identifiers (for example `-beta`); the **initial release version was `0.4.0-beta`**. The repository's `0.x` policy provides no backward-compatibility guarantee; the `v0.4.0` product GA/non-prerelease designation does not change that policy. `1.0.0` is the first backward-compatibility-guaranteeing release.
 5. Optional packages: configurable optional-package selection (Issues #19, #30) is **in scope** this iteration (BR-015); implementing the individual packages themselves is not.
-6. Signing: artifact **signing** is **deferred** to the Security & Quality track (Issue [#15](https://github.com/jmservera/UbeROS/issues/15)); checksums (BR-013) cover integrity for now.
+6. Signing: artifact **signing** was **deferred** to the Security & Quality track (Issue [#15](https://github.com/jmservera/UbeROS/issues/15)) when this BRD was approved; it was subsequently implemented under [ADR-011](../decisions/ADR-011-release-signing.md). Checksums (BR-013) cover integrity.
 7. First-run target: a release-mode install reaches the UI in **under 5 minutes** on a clean host; a clean-host build is simulated with `docker compose build --no-cache --parallel && docker compose up -d`. Reference: a no-cache full build completes in ~3.1 minutes on an 11th-gen Intel i7 with 32 GB RAM (BO-1, BR-005/BR-006).
 8. Platform coverage: **x86_64 including GPU overlays** is in scope now (BR-016); **ARM/Apple-silicon is deferred** to a later iteration, with a README call for tester/developer help (especially Apple silicon).
 
@@ -218,8 +221,9 @@ PRs should reference the issue (`Refs #N`) without a closing keyword.
 | [#30](https://github.com/jmservera/UbeROS/issues/30) ROS/vscode packages in editor | Install/build-time selection of ROS/vscode tooling in the editor image | BR-015 | BR-015 shipped with the ROS/vscode tooling option |
 
 > Issue [#15](https://github.com/jmservera/UbeROS/issues/15) (Security & Quality)
-> is **not** closed by this BRD; artifact signing is only *deferred* to that track
-> (see Resolved Decision 6).
+> was **not** closed by this BRD; artifact signing was *deferred* at approval
+> (see Resolved Decision 6) and was subsequently implemented under
+> [ADR-011](../decisions/ADR-011-release-signing.md).
 
 ### Delivery checklist
 

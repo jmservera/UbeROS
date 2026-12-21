@@ -35,4 +35,41 @@ test.describe('S14 - About dialog shows the version', () => {
     await expect(shown).toBeVisible();
     await expect(shown).toHaveText(expected);
   });
+
+  test('running ROS and Gazebo report their actual versions', async ({ request }) => {
+    const res = await request.get('/control/versions');
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.ros.status).toBe('available');
+    expect(body.ros.distro).toBeTruthy();
+    expect(body.ros.packageVersion).toBeTruthy();
+    expect(body.gazebo.status).toBe('available');
+    expect(body.gazebo.simVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(body.services.find((service) => service.name === 'gazebo')?.imageId).toBeTruthy();
+  });
+
+  test('refreshes version details while the dialog stays open', async ({ page }) => {
+    let requests = 0;
+    await page.route('**/control/versions', async (route) => {
+      requests += 1;
+      await route.fulfill({ json: {
+        ros: { distro: 'jazzy', packageVersion: '1.0' },
+        gazebo: { rosDistro: 'jazzy', simVersion: requests === 1 ? '8.0.0' : '9.0.0', releaseFamily: requests === 1 ? 'Harmonic' : 'Ionic' },
+        services: [],
+      } });
+    });
+    await page.getByRole('button', { name: /^About$/ }).click();
+    const dialog = page.getByRole('dialog', { name: /About UbeROS/ });
+    await expect(dialog.getByTestId('about-gazebo-version')).toHaveText('8.0.0');
+    await expect(dialog.getByTestId('about-gazebo-version')).toHaveText('9.0.0', { timeout: 12_000 });
+    await expect(dialog.getByTestId('about-gazebo-family')).toHaveText('Ionic (inferred)');
+  });
+
+  test('reports a Docker version lookup error without hiding the UbeROS version', async ({ page }) => {
+    await page.route('**/control/versions', (route) => route.fulfill({ status: 500, body: 'error' }));
+    await page.getByRole('button', { name: /^About$/ }).click();
+    const dialog = page.getByRole('dialog', { name: /About UbeROS/ });
+    await expect(dialog.getByRole('status')).toContainText('unavailable');
+    await expect(dialog.getByTestId('about-version')).not.toHaveText('Unavailable');
+  });
 });
