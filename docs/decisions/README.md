@@ -35,7 +35,7 @@ a PR lands (or removes) the code that realizes an ADR, update that ADR's
 |-----|-------|--------|------------------------|
 | [001](ADR-001-ros-distro.md) | ROS 2 Distribution | Implemented | Kilted baseline; Gazebo selection updated by [012](ADR-012-gazebo-version-selection.md) |
 | [002](ADR-002-proxy.md) | Reverse Proxy | Implemented | `services/proxy/nginx.conf` single ingress |
-| [003](ADR-003-terminal.md) | Terminal Transport | Implemented | `services/ros` ttyd 1.7.7 + tmux |
+| [003](ADR-003-terminal.md) | Terminal Transport | Implemented | Container-local ttyd + tmux in ROS, Gazebo and Turtlesim; shared helpers in `services/terminal` |
 | [004](ADR-004-frontend.md) | Frontend & Window Manager | Implemented | `services/frontend` Svelte + golden-layout 2.6.0 |
 | [005](ADR-005-auth.md) | Authentication | Implemented (basic) | proxy `UBEROS_AUTH` toggle; OAuth2-Proxy path pending |
 | [006](ADR-006-resilient-ingress.md) | Resilient Ingress & Health Visibility | Proposed | Not built; Theme G design gate |

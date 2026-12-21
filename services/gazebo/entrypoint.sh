@@ -64,20 +64,21 @@ WS_PID=$!
 
 BRIDGE_CONFIG="${UBEROS_BRIDGE_CONFIG:-/etc/uberos/ros_gz_bridge.yaml}"
 
-# Invoke the parameter_bridge executable by its full install path instead of
-# `ros2 run`: this headless image installs only ros-gz-bridge (no ros2cli), so
-# the `ros2` CLI plugin is not present. The bridge reads the YAML topic map and
-# registers on the ROS graph through the discovery server (env from compose).
+# Invoke the parameter_bridge executable by its full install path. The bridge
+# reads the YAML topic map and registers through the discovery server.
 # Bridge may start before `gz sim` advertises /clock; this is intentional (it reconnects when /clock appears).
 "${BRIDGE_PREFIX}/lib/ros_gz_bridge/parameter_bridge" \
     --ros-args -p "config_file:=${BRIDGE_CONFIG}" &
 BRIDGE_PID=$!
 # ------------------------------------------------------------------------------
 
+ttyd --port 7681 --writable --url-arg --cwd /simulation /usr/local/bin/uberos-term &
+TTYD_PID=$!
+
 # Forward termination to all children for a clean shutdown.
-trap 'kill -TERM "${GZ_PID}" "${WS_PID}" "${BRIDGE_PID}" 2>/dev/null || true' TERM INT
+trap 'kill -TERM "${GZ_PID}" "${WS_PID}" "${BRIDGE_PID}" "${TTYD_PID}" 2>/dev/null || true' TERM INT EXIT
 
 # Exit as soon as any core process dies so Docker's restart policy can recover
 # the group (a lone websocket server, a lone sim, or a lone bridge is not
 # useful).
-wait -n "${GZ_PID}" "${WS_PID}" "${BRIDGE_PID}"
+wait -n "${GZ_PID}" "${WS_PID}" "${BRIDGE_PID}" "${TTYD_PID}"

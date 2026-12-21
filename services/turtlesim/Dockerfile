@@ -38,6 +38,22 @@ RUN apt-get update \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
+ARG TTYD_VERSION=1.7.7
+ARG TARGETARCH
+# BuildKit named contexts are supplied by Compose and are not FROM aliases.
+# hadolint ignore=DL3022
+COPY --from=terminal /install.sh /tmp/install-terminal.sh
+RUN bash /tmp/install-terminal.sh "${TARGETARCH}" "${TTYD_VERSION}" \
+    && rm /tmp/install-terminal.sh
+# hadolint ignore=DL3022
+COPY --from=terminal /tmux.conf /root/.tmux.conf
+# hadolint ignore=DL3022
+COPY --from=terminal /uberos-term.sh /usr/local/bin/uberos-term
+# hadolint ignore=DL3022
+COPY --from=terminal /terminal-rc.bash /usr/local/share/uberos/terminal-rc.bash
+RUN chmod +x /usr/local/bin/uberos-term
+ENV UBEROS_TERMINAL_ENV=turtlesim
+
 # DDS discovery-server client profile so turtlesim_node finds the ROS graph
 # over unicast (RISK-4). Openbox config undecorates/maximizes the turtle window
 # so noVNC shows the canvas instead of a stray window on a black desktop.
@@ -53,6 +69,6 @@ ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
 
 # noVNC (6080) and VNC (5900) are reachable only through the proxy; never
 # host-published (INV-04, WP-13 security baseline).
-EXPOSE 5900 6080
+EXPOSE 5900 6080 7681
 
 ENTRYPOINT ["/entrypoint.sh"]

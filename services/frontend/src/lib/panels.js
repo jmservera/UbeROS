@@ -53,7 +53,7 @@ function makeIframe(src) {
 export const PANEL_DEFS = {
   terminal: {
     componentType: 'terminal',
-    title: 'Terminal',
+    title: 'Terminal (ROS)',
     url: '/terminal/',
     popout: true,
     singleton: false, // operators can spawn many independent PTYs (BR-003).
@@ -75,6 +75,12 @@ export const PANEL_DEFS = {
     singleton: true,
   },
 };
+
+export const TERMINAL_TARGETS = Object.freeze({
+  ros: { label: 'ROS', route: '/terminal/' },
+  gazebo: { label: 'Gazebo', route: '/terminal/gazebo/' },
+  turtlesim: { label: 'Turtlesim', route: '/terminal/turtlesim/' },
+});
 
 // --- Data-driven simulator panels (FR-A3) ------------------------------
 // A simulator registry entry (from GET /control/simulators) maps to a Golden
@@ -160,9 +166,53 @@ function terminalSession(container) {
 
 export function buildTerminalPanel(el, container) {
   const session = terminalSession(container);
-  el.appendChild(
-    makeIframe(`${PANEL_DEFS.terminal.url}?arg=${encodeURIComponent(session)}`)
-  );
+  const targetId = container?.initialState?.target ?? 'ros';
+  const target = Object.hasOwn(TERMINAL_TARGETS, targetId) ? TERMINAL_TARGETS[targetId] : null;
+  if (!target) {
+    const error = document.createElement('p');
+    error.className = 'panel-body';
+    error.textContent = `Unknown terminal environment: ${targetId}`;
+    el.appendChild(error);
+    return;
+  }
+  if (container?.initialState?.target == null) {
+    container?.setTitle?.('Terminal (ROS)');
+  }
+
+  const url = `${target.route}?arg=${encodeURIComponent(session)}`;
+  const terminalFrame = () => {
+    const frame = makeIframe(url);
+    frame.title = `${target.label} terminal`;
+    return frame;
+  };
+  if (targetId === 'ros') {
+    el.appendChild(terminalFrame());
+    return;
+  }
+
+  const status = document.createElement('div');
+  status.className = 'panel-body';
+  status.setAttribute('role', 'status');
+  el.appendChild(status);
+
+  async function connect() {
+    status.textContent = `Connecting to ${target.label} terminal…`;
+    try {
+      const response = await fetch(target.route, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      status.remove();
+      el.appendChild(terminalFrame());
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'connection failed';
+      status.textContent = `${target.label} terminal is unavailable (${reason}). Start ${target.label} from the Simulators menu or check access, then retry. `;
+      const retry = document.createElement('button');
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', connect);
+      status.appendChild(retry);
+      console.error(`Unable to connect to ${target.label} terminal`, error);
+    }
+  }
+  connect();
 }
 
 export function buildEditorPanel(el) {

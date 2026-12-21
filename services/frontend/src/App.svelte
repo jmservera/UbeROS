@@ -10,6 +10,7 @@
     buildSimulatorPanelFromState,
     defaultLayout,
     PANEL_DEFS,
+    TERMINAL_TARGETS,
     LAYOUT_PRESETS,
     LAYOUTS,
   } from './lib/panels.js';
@@ -214,10 +215,11 @@
         controls.appendChild(
           makeHeaderButton(ADD_BTN_CLASS, '＋', 'New terminal', (e) => {
             e.stopPropagation();
-            const live = (stack.contentItems ?? []).find(
-              (ci) => ci.componentType === 'terminal'
-            );
-            addTerminal(live);
+            const active = stack.getActiveComponentItem?.();
+            const live = active?.componentType === 'terminal'
+              ? active
+              : (stack.contentItems ?? []).find((ci) => ci.componentType === 'terminal');
+            addTerminal(live?.container?.getState?.()?.target ?? 'ros', live);
           })
         );
       }
@@ -332,16 +334,21 @@
   // Focusing an existing terminal first makes Golden Layout dock the new tab
   // into that terminal's stack (FocusedItem is GL's first add-location
   // selector), so it appears next to the current one rather than at random.
-  function addTerminal(nearItem) {
-    const target = nearItem ?? firstComponent('terminal');
-    target?.focus?.();
+  function addTerminal(targetId = 'ros', nearItem) {
+    const nearby = nearItem ?? firstComponent('terminal');
+    nearby?.focus?.();
     const n = (openCounts.terminal ?? 0) + 1;
     // Give the terminal a stable tmux session id so it keeps its shell/history
     // when popped out, docked, or reloaded (see terminalSession in panels.js).
     const session = 't' + Math.random().toString(36).slice(2, 10);
-    layout.addComponent('terminal', { session }, `Terminal ${n}`);
+    const target = TERMINAL_TARGETS[targetId];
+    if (!target) {
+      flash(`Unknown terminal environment: ${targetId}`);
+      return;
+    }
+    layout.addComponent('terminal', { session, target: targetId }, `Terminal ${n} (${target.label})`);
     refreshOpenPanels();
-    flash(`Added Terminal ${n}`);
+    flash(`Added ${target.label} terminal`);
     closeMenu();
   }
 
@@ -590,6 +597,10 @@
     activeMenu = activeMenu === name ? null : name;
     if (activeMenu === 'services') refreshServices();
     if (activeMenu === 'simulators') startSimPolling();
+    else if (activeMenu === 'panels') {
+      stopSimPolling();
+      refreshSimulators();
+    }
     else stopSimPolling();
   }
 
@@ -820,10 +831,20 @@
                 {def.title}
               </button>
             {/each}
-            <button class="menu-item" role="menuitem" on:click={addTerminal}>
-              <span class="check">＋</span> Add terminal
+            <button class="menu-item" role="menuitem" on:click={() => addTerminal('ros')}>
+              <span class="check">＋</span> Add terminal (ROS)
               {#if (openCounts.terminal ?? 0) > 0}<span class="badge">{openCounts.terminal}</span>{/if}
             </button>
+            {#each simulators as sim}
+              {#if TERMINAL_TARGETS[sim.id]}
+                <button class="menu-item" role="menuitem" on:click={() => addTerminal(sim.id)}>
+                  <span class="check">＋</span> Add {sim.label} terminal <span class="sim-state">{sim.state}</span>
+                </button>
+              {/if}
+            {/each}
+            {#if simulatorsError}
+              <p class="menu-heading">Simulator terminals unavailable: {simulatorsError}</p>
+            {/if}
           </div>
         {/if}
       </div>

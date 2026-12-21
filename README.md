@@ -283,6 +283,51 @@ path is used there. Load only one GPU overlay at a time.
 4. Launch a simulator from the **Simulators** menu (Gazebo web view or
    Turtlesim) and observe the result there and in the **ROS Status** panel.
 
+### Terminal environments
+
+Use **Panels** to add a ROS, Gazebo, or Turtlesim terminal. The tab identifies
+the container where commands run; the default and older saved terminals use
+ROS. The `+` on a terminal stack opens another terminal in the same
+environment.
+
+Each new shell sources the container's ROS distribution and, when available,
+its workspace or Gazebo bridge overlay. For example, in a **Gazebo** terminal:
+
+```bash
+gz service -l
+```
+
+The default world is `uberos_default`, so its model-creation service is
+`/world/uberos_default/create`. Gazebo Transport commands such as `gz` and
+`ros_gz_sim` model spawning must run in the Gazebo container in this setup;
+the default ROS bridge only exposes `/clock`. Packages are installed separately
+in each container and must match its ROS distribution and Gazebo version.
+
+If `ros_gz_sim` and `ros_gz_sim_demos` are installed in the Gazebo container,
+spawn the example vehicle from a Gazebo terminal:
+
+```bash
+ros2 launch ros_gz_sim gz_spawn_model.launch.py \
+  world:=uberos_default \
+  file:="$(ros2 pkg prefix --share ros_gz_sim_demos)/models/vehicle/model.sdf" \
+  entity_name:=my_vehicle
+```
+
+The default ROS/Gazebo pairing installs these packages. Non-default pairings
+build only the ROS bridge from source, so this example requires additional
+compatible packages in those images.
+
+If a simulator terminal is unavailable, start that simulator from
+**Simulators** and select **Retry** in the terminal panel. Terminals retain
+their shell and history across reloads and pop-outs while their container
+remains running; stopping or restarting that container ends its sessions.
+Like the existing ROS terminal, a simulator terminal gives shell access to its
+container and is protected by the configured proxy authentication.
+
+For source builds, Compose supplies the shared terminal build context
+automatically. When invoking `docker build` directly for ROS, Gazebo or
+Turtlesim, include `--build-context terminal=services/terminal`.
+
 ### Terminal copy and paste
 
 The embedded terminal runs `ttyd` + `tmux`, so clipboard behavior follows both browser and tmux rules:

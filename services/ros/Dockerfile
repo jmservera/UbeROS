@@ -35,40 +35,37 @@ RUN apt-get update \
         ros-${ROS_DISTRO}-rosapi \
         ros-${ROS_DISTRO}-turtlesim \
         procps \
-        tmux \
         curl \
         wget \
         ca-certificates \
     && (rosdep init 2>/dev/null || true) \
     && rm -rf /var/lib/apt/lists/*
 
-# Install ttyd (browser terminal over WebSocket) for the selected architecture.
-# TARGETARCH is provided by BuildKit; map it to ttyd's asset naming (RISK-7).
 ARG TTYD_VERSION=1.7.7
 ARG TARGETARCH
-RUN set -eux; \
-    case "${TARGETARCH}" in \
-        amd64) TTYD_ARCH="x86_64" ;; \
-        arm64) TTYD_ARCH="aarch64" ;; \
-        *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
-    esac; \
-    wget -qO /usr/local/bin/ttyd \
-        "https://github.com/tsl0922/ttyd/releases/download/${TTYD_VERSION}/ttyd.${TTYD_ARCH}"; \
-    chmod +x /usr/local/bin/ttyd; \
-    ttyd --version
+# BuildKit named contexts are supplied by Compose and are not FROM aliases.
+# hadolint ignore=DL3022
+COPY --from=terminal /install.sh /tmp/install-terminal.sh
+RUN bash /tmp/install-terminal.sh "${TARGETARCH}" "${TTYD_VERSION}" \
+    && rm /tmp/install-terminal.sh
 
 RUN mkdir -p /ros_ws/src
 WORKDIR /ros_ws
 
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
 COPY entrypoint.sh /entrypoint.sh
-COPY tmux.conf /root/.tmux.conf
-COPY uberos-term.sh /usr/local/bin/uberos-term
+# hadolint ignore=DL3022
+COPY --from=terminal /tmux.conf /root/.tmux.conf
+# hadolint ignore=DL3022
+COPY --from=terminal /uberos-term.sh /usr/local/bin/uberos-term
+# hadolint ignore=DL3022
+COPY --from=terminal /terminal-rc.bash /usr/local/share/uberos/terminal-rc.bash
 RUN chmod +x /entrypoint.sh /usr/local/bin/uberos-term
 
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+ENV UBEROS_TERMINAL_ENV=ros
 
 # rosbridge WebSocket and ttyd. Exposed for inter-container use only; the proxy
 # is the sole ingress and these ports must never be host-published.

@@ -114,6 +114,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          build-contexts: |
+            terminal=./services/terminal
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

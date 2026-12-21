@@ -90,12 +90,16 @@ websockify \
   localhost:5900 &
 WEBSOCKIFY_PID=$!
 
+ttyd --port 7681 --writable --url-arg --cwd /root /usr/local/bin/uberos-term &
+TTYD_PID=$!
+
 SHUTDOWN_REQUESTED=0
 
 cleanup() {
   kill -TERM \
     "${TURTLE_PID}" \
     "${WEBSOCKIFY_PID}" \
+    "${TTYD_PID}" \
     "${X11VNC_PID}" \
     "${OPENBOX_PID}" \
     "${XVFB_PID}" \
@@ -111,7 +115,7 @@ trap on_shutdown TERM INT
 trap cleanup EXIT
 
 set +e
-wait -n "${TURTLE_PID}" "${WEBSOCKIFY_PID}" "${X11VNC_PID}"
+wait -n "${TURTLE_PID}" "${WEBSOCKIFY_PID}" "${X11VNC_PID}" "${TTYD_PID}"
 EXIT_CODE=$?
 set -e
 

@@ -42,8 +42,18 @@ fi
 ttyd --port 7681 --writable --url-arg --cwd /ros_ws /usr/local/bin/uberos-term &
 TTYD_PID=$!
 
-# Forward termination to child processes for a clean shutdown.
-trap 'kill -TERM "${TTYD_PID}" 2>/dev/null || true' TERM INT
+# rosbridge exposes the ROS graph over WebSocket on :9090.
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9090 &
+ROSBRIDGE_PID=$!
 
-# rosbridge exposes the ROS graph over WebSocket on :9090 (foreground).
-exec ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9090
+cleanup() {
+  kill -TERM "${TTYD_PID}" "${ROSBRIDGE_PID}" 2>/dev/null || true
+  wait "${TTYD_PID}" "${ROSBRIDGE_PID}" 2>/dev/null || true
+}
+trap cleanup TERM INT EXIT
+
+set +e
+wait -n "${TTYD_PID}" "${ROSBRIDGE_PID}"
+status=$?
+set -e
+exit "${status}"

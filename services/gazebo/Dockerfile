@@ -22,6 +22,22 @@ RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare "${GAZEB
 RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}" \
     && rm /tmp/install-gazebo.sh
 
+ARG TTYD_VERSION=1.7.7
+ARG TARGETARCH
+# BuildKit named contexts are supplied by Compose and are not FROM aliases.
+# hadolint ignore=DL3022
+COPY --from=terminal /install.sh /tmp/install-terminal.sh
+RUN bash /tmp/install-terminal.sh "${TARGETARCH}" "${TTYD_VERSION}" \
+    && rm /tmp/install-terminal.sh
+# hadolint ignore=DL3022
+COPY --from=terminal /tmux.conf /root/.tmux.conf
+# hadolint ignore=DL3022
+COPY --from=terminal /uberos-term.sh /usr/local/bin/uberos-term
+# hadolint ignore=DL3022
+COPY --from=terminal /terminal-rc.bash /usr/local/share/uberos/terminal-rc.bash
+RUN chmod +x /usr/local/bin/uberos-term
+ENV UBEROS_TERMINAL_ENV=gazebo
+
 COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
 ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
 
@@ -33,5 +49,5 @@ COPY config/websocket.gzlaunch /etc/uberos/websocket.gzlaunch
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-EXPOSE 9002
+EXPOSE 9002 7681
 ENTRYPOINT ["/entrypoint.sh"]

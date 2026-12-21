@@ -29,7 +29,7 @@ assert args["GZ_VENDOR_REF"] == "kilted", args
 log="$(mktemp)"
 trap 'rm -f "${log}"' EXIT
 
-if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+if docker build --progress=plain --build-context terminal=services/terminal --build-arg ROS_DISTRO=jazzy \
     --build-arg GZ_RELEASE=ionic services/gazebo >"${log}" 2>&1; then
     echo "Expected Jazzy/Ionic to be rejected" >&2
     exit 1
@@ -39,7 +39,7 @@ if ! grep -q 'unsupported ROS/Gazebo combination: jazzy/ionic' "${log}"; then
     exit 1
 fi
 
-if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+if docker build --progress=plain --build-context terminal=services/terminal --build-arg ROS_DISTRO=jazzy \
     --build-arg GAZEBO_BASE_IMAGE=ros:kilted-ros-base \
     services/gazebo >"${log}" 2>&1; then
     echo "Expected a mismatched ROS base image to be rejected" >&2
@@ -50,7 +50,7 @@ if ! grep -q 'base image does not contain ROS jazzy' "${log}"; then
     exit 1
 fi
 
-if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+if docker build --progress=plain --build-context terminal=services/terminal --build-arg ROS_DISTRO=jazzy \
     --build-arg GZ_RELEASE=unlisted --build-arg GAZEBO_EXPERIMENTAL=1 \
     services/gazebo >"${log}" 2>&1; then
     echo "Expected an unknown Gazebo release without a vendor ref to be rejected" >&2
@@ -61,7 +61,7 @@ if ! grep -q 'set GZ_VENDOR_REF to the Gazebo vendor branch matching unlisted' "
     exit 1
 fi
 
-if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+if docker build --progress=plain --build-context terminal=services/terminal --build-arg ROS_DISTRO=jazzy \
     --build-arg GAZEBO_EXPERIMENTAL=yes services/gazebo >"${log}" 2>&1; then
     echo "Expected an invalid experimental flag to be rejected" >&2
     exit 1
@@ -71,7 +71,7 @@ if ! grep -q 'GAZEBO_EXPERIMENTAL must be 0 or 1' "${log}"; then
     exit 1
 fi
 
-if docker build --progress=plain --build-arg ROS_DISTRO=jazzy \
+if docker build --progress=plain --build-context terminal=services/terminal --build-arg ROS_DISTRO=jazzy \
     --build-arg GZ_VENDOR_REF=kilted services/gazebo >"${log}" 2>&1; then
     echo "Expected a vendor override without experimental mode to be rejected" >&2
     exit 1
