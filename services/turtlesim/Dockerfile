@@ -7,8 +7,7 @@
 #
 # ROS_DISTRO is parameterized (default kilted) to stay paired with the rest of
 # the stack (ADR-001); turtlesim joins the ROS graph natively over the Fast DDS
-# discovery server (no multicast), so it must carry the same DDS profile as the
-# ros/simulator services.
+# discovery server (no multicast), configured by ROS_DISCOVERY_SERVER.
 ARG ROS_DISTRO=kilted
 FROM ros:${ROS_DISTRO}-ros-base
 
@@ -38,10 +37,7 @@ RUN apt-get update \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
-# DDS discovery-server client profile so turtlesim_node finds the ROS graph
-# over unicast (RISK-4). Openbox config undecorates/maximizes the turtle window
-# so noVNC shows the canvas instead of a stray window on a black desktop.
-COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
+# Openbox config undecorates/maximizes the turtle window for noVNC.
 COPY openbox-rc.xml /etc/openbox-rc.xml
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
@@ -49,7 +45,6 @@ RUN chmod +x /entrypoint.sh
 ENV DISPLAY=:99
 ENV ROS_DOMAIN_ID=42
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
 
 # noVNC (6080) and VNC (5900) are reachable only through the proxy; never
 # host-published (INV-04, WP-13 security baseline).

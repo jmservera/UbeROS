@@ -22,8 +22,8 @@ RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" prepare "${GAZEB
 RUN bash /tmp/install-gazebo.sh "${ROS_DISTRO}" "${GZ_RELEASE}" bridge "${GAZEBO_EXPERIMENTAL}" "${GZ_VENDOR_REF}" \
     && rm /tmp/install-gazebo.sh
 
-COPY config/dds_discovery.xml /etc/ros/dds_discovery.xml
-ENV FASTDDS_DEFAULT_PROFILES_FILE=/etc/ros/dds_discovery.xml
+# ROS_DISCOVERY_SERVER and ROS_DOMAIN_ID are supplied by compose so the bridge
+# joins the ROS graph over unicast (FR-E3/FR-E4, RISK-4).
 
 COPY config/ros_gz_bridge.yaml /etc/uberos/ros_gz_bridge.yaml
 COPY config/fuel.yaml /root/.gz/fuel/config.yaml
