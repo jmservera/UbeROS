@@ -18,5 +18,6 @@ raw="${1:-}"
 sid="$(printf '%s' "${raw}" | tr -cd 'a-zA-Z0-9_-' | cut -c1-64)"
 [ -n "${sid}" ] || sid="anon-$$"
 
-# -A: attach if the session exists, otherwise create it. -s: session name.
-exec tmux new-session -A -s "uberos-${sid}"
+# -A: attach if the session exists, otherwise create a runtime-initialized shell.
+exec tmux new-session -A -s "uberos-${sid}" \
+    'exec bash --rcfile /usr/local/share/uberos/terminal-rc.bash -i'

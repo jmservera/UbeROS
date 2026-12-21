@@ -50,6 +50,8 @@ services:
   ros:
     build:
       context: ./services/ros
+      additional_contexts:
+        terminal: ./services/terminal
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     depends_on:
@@ -105,6 +107,8 @@ services:
   gazebo:
     build:
       context: ./services/gazebo
+      additional_contexts:
+        terminal: ./services/terminal
       args:
         GZ_RELEASE: ${GZ_RELEASE:-}
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
@@ -157,6 +161,8 @@ services:
   turtlesim:
     build:
       context: ./services/turtlesim
+      additional_contexts:
+        terminal: ./services/terminal
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     depends_on:
