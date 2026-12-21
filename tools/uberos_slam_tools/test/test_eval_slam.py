@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""eval_slam.py 합성 데이터 테스트: 알려진 SE2 변환 + 노이즈를 복원하는지 확인한다.
+"""Synthetic-data test for eval_slam.py: verify recovery of a known SE2 transform + noise.
+eval_slam.py 합성 데이터 테스트: 알려진 SE2 변환 + 노이즈를 복원하는지 확인한다.
 
+Runs without ROS:  python3 tests/test_eval_slam.py
 ROS 없이 실행 가능:  python3 tests/test_eval_slam.py
 """
 import math
@@ -30,6 +32,7 @@ def main():
     y = 2.0 * np.sin(0.05 * t)
     yaw = 0.05 * t + math.pi / 2.0
 
+    # est = R(30deg) * ref + (5, -3) + noise (same trajectory in a different frame).
     # est = R(30deg) * ref + (5, -3) + noise  (다른 프레임에서 본 동일 궤적)
     theta = math.radians(30.0)
     c, s = math.cos(theta), math.sin(theta)
@@ -47,7 +50,8 @@ def main():
         print(result.stdout)
         if result.returncode != 0:
             print(result.stderr)
-            raise SystemExit(f'eval_slam.py 실패 (exit {result.returncode})')
+            raise SystemExit(f'eval_slam.py failed (exit {result.returncode}) / '
+                             f'eval_slam.py 실패 (exit {result.returncode})')
 
     values = {}
     for line in result.stdout.splitlines():
@@ -59,9 +63,9 @@ def main():
 
     checks = {
         'ATE < 0.05 m': values['ate_rmse_m'] < 0.05,
-        '정렬 -30deg': abs(values['align_theta_deg'] + 30.0) < 1.0,
+        'Alignment -30deg / 정렬 -30deg': abs(values['align_theta_deg'] + 30.0) < 1.0,
         'RPE < 0.05 m': values['rpe_trans_rmse_m'] < 0.05,
-        '매칭 400': values['matched_poses'] == n,
+        '400 matches / 매칭 400': values['matched_poses'] == n,
     }
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")

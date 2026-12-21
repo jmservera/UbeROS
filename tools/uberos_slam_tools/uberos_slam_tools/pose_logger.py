@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""SLAM 추정 궤적과 참조(오도메트리) 궤적을 TUM 형식으로 기록한다.
+"""Record SLAM estimate and reference (odometry) trajectories in TUM format.
+SLAM 추정 궤적과 참조(오도메트리) 궤적을 TUM 형식으로 기록한다.
 
+  map -> base_footprint  (slam_toolbox estimate)    -> est.tum
+  odom -> base_footprint (Gazebo DiffDrive reference) -> ref.tum
   map -> base_footprint  (slam_toolbox 추정)        -> est.tum
   odom -> base_footprint (Gazebo DiffDrive 참조)    -> ref.tum
 
+TUM format: timestamp tx ty tz qx qy qz qw (one pose per line).
+Evaluate afterward with scripts/eval_slam.py or evo.
 TUM 형식: timestamp tx ty tz qx qy qz qw (한 줄에 하나)
 이후 scripts/eval_slam.py 또는 evo 로 평가한다.
 """
@@ -36,9 +41,11 @@ class PoseLogger(Node):
         self.create_timer(0.1, self.on_timer)
 
     def lookup(self, parent):
+        # Time 0 = latest transform; raises if SLAM has not published map yet.
         # time 0 = 최신 변환. SLAM이 아직 map 을 발행하지 않았으면 예외가 난다.
         try:
             return self.buffer.lookup_transform(parent, self.child, Time())
+        # TF exception types differ between versions.
         except Exception:  # noqa: BLE001 - TF 예외 종류가 버전마다 다르다
             return None
 

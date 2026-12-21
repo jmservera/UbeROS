@@ -1,21 +1,24 @@
 <script>
+  // Native UI for the services/experiment/server.py API: start/stop experiments,
+  // inspect status, recent metrics and run history, and re-evaluate bags.
   // SLAM Lab 패널 (services/experiment/server.py API 의 네이티브 UI).
   // 실험 시작/중지, 상태, 최근 지표, 실행 이력과 bag 재평가를 제공한다.
   import { onMount } from 'svelte';
+  import { loadLanguage, messages, saveLanguage } from './slamLabI18n.js';
 
   const API = '/experiment/api';
   const POLL_MS = 2000;
+  // Foxglove WebSocket bridge (:8765 during experiments only), via single ingress.
   // Foxglove WebSocket bridge (실험 중에만 :8765). 단일 인그레스 경유 경로.
   const foxgloveUrl = `ws://${window.location.host}/foxglove`;
 
-  const METRIC_LABELS = {
-    matched_poses: '매칭 포즈',
-    ate_rmse_m: 'ATE RMSE (m)',
-    ate_max_m: 'ATE max (m)',
-    rpe_trans_rmse_m: 'RPE 변위 (m)',
-    rpe_rot_rmse_deg: 'RPE 회전 (deg)',
-    duration_s: '구간 (s)',
-  };
+  let language = $state(loadLanguage());
+  const text = $derived(messages[language]);
+
+  function changeLanguage(event) {
+    language = event.currentTarget.value;
+    saveLanguage(language);
+  }
 
   let status = $state({ state: 'idle', run_id: null, metrics: {}, exit_code: null, timed_out: false });
   let runs = $state([]);
@@ -112,35 +115,39 @@
   });
 </script>
 
-<div class="slam-lab">
+<div class="slam-lab" lang={language}>
   <header class="slam-head">
     <h2>SLAM Lab</h2>
     <span class="slam-status" class:running={running} class:done={status.state === 'finished'}>
       {status.state}
     </span>
     <a class="foxglove-link" href="https://studio.foxglove.dev" target="_blank" rel="noreferrer">
-      Foxglove 열기 ↗
+      {text.openFoxglove}
     </a>
+    <select aria-label="Language" value={language} onchange={changeLanguage}>
+      <option value="en">English</option>
+      <option value="ko">한국어 (Korean)</option>
+    </select>
   </header>
 
   <p class="slam-meta">
     {#if status.run_id}
-      실행 <code>{status.run_id}</code>
+      {text.run} <code>{status.run_id}</code>
       {#if status.elapsed_s !== null}· {status.elapsed_s}s{#if status.duration} / {status.duration}s{/if}{/if}
       {#if status.exit_code !== null}· exit {status.exit_code}{/if}
-      {#if status.timed_out}· <span class="warn">타임아웃으로 종료됨</span>{/if}
+      {#if status.timed_out}· <span class="warn">{text.timedOut}</span>{/if}
     {:else}
-      실행 기록 없음
+      {text.noRuns}
     {/if}
   </p>
   <p class="slam-hint">
-    실험 중 3D 보기: Foxglove Studio에서 <code>{foxgloveUrl}</code> 로 연결
-    (Map · LaserScan · TF · RobotModel 패널 추가)
+    {text.view3d} <code>{foxgloveUrl}</code> {text.connect}
+    {text.addPanels}
   </p>
 
   <div class="slam-controls">
     <label>
-      길이(초)
+      {text.duration}
       <input type="number" min="10" max="600" bind:value={duration} />
     </label>
     <button onclick={start} disabled={busy || running}>Start</button>
@@ -152,19 +159,19 @@
   {/if}
 
   {#if Object.keys(status.metrics ?? {}).length}
-    <h3>최근 실험 지표</h3>
+    <h3>{text.latestMetrics}</h3>
     <table class="slam-metrics">
       <tbody>
         {#each Object.entries(status.metrics) as [key, value]}
-          <tr><th>{METRIC_LABELS[key] ?? key}</th><td>{fmt(value)}</td></tr>
+          <tr><th>{text.metricLabels[key] ?? key}</th><td>{fmt(value)}</td></tr>
         {/each}
       </tbody>
     </table>
   {/if}
 
-  <h3>실행 이력</h3>
+  <h3>{text.history}</h3>
   {#if runs.length === 0}
-    <p class="slam-empty">아직 실행 결과가 없습니다.</p>
+    <p class="slam-empty">{text.noResults}</p>
   {:else}
     <ul class="slam-runs">
       {#each runs as run}
@@ -174,14 +181,14 @@
             {#if run.metrics?.ate_rmse_m !== undefined}
               <span class="run-ate">ATE {fmt(run.metrics.ate_rmse_m)} m</span>
             {:else}
-              <span class="run-ate muted">지표 없음</span>
+              <span class="run-ate muted">{text.noMetrics}</span>
             {/if}
             <button
               class="run-eval"
               onclick={() => evaluate(run.run_id)}
               disabled={evaluating === run.run_id || running}
             >
-              {evaluating === run.run_id ? '재평가 중…' : 'bag 재평가'}
+              {evaluating === run.run_id ? text.evaluating : text.evaluate}
             </button>
             {#if run.offline_metrics?.ate_rmse_m !== undefined}
               <span class="run-offline">offline ATE {fmt(run.offline_metrics.ate_rmse_m)} m</span>
@@ -196,8 +203,8 @@
   {/if}
 
   <details bind:open={showLog}>
-    <summary>로그</summary>
-    <pre>{log || '(로그 없음)'}</pre>
+    <summary>{text.log}</summary>
+    <pre>{log || text.noLog}</pre>
   </details>
 </div>
 
@@ -214,6 +221,7 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
+    flex-wrap: wrap;
   }
   .foxglove-link {
     margin-left: auto;

@@ -1,7 +1,14 @@
 # WSL2 다중 ROS2 환경 운영 규칙
 
+[English](wsl2-multi-ros-operations.en.md) | [한국어](wsl2-multi-ros-operations.md)
+
 이 PC(Windows + WSL2)에서 UbeROS, remrob-slam-lab, 네이티브 ROS 2가 공존할 때
 지켜야 하는 규칙을 정리한다. 수치는 실제 환경에서 확인한 값이다.
+
+> **Language options:** the native SLAM Lab panel and standalone `/experiment/`
+> web page offer English/Korean selectors. The initial language follows your
+> browser locale; an explicit choice is saved when browser storage is available.
+> CLI/API diagnostics include both English and Korean.
 
 ## 1. 환경 요약
 
@@ -57,6 +64,7 @@
 - 비-localhost(VPN·LAN)로 노출하기 전에 반드시:
   ```bash
   htpasswd -c config/nginx/.htpasswd admin
+  # After setting UBEROS_AUTH=basic in .env
   # .env 에 UBEROS_AUTH=basic 설정 후
   docker compose up -d --build proxy control
   ```
@@ -86,8 +94,11 @@
 
 **유휴 시 Docker Desktop 종료 (자동 시작 해제됨)**
 ```powershell
+# Status
 docker desktop status    # 상태
+# Stop when idle (stops remrob/freshrss and other containers)
 docker desktop stop      # 유휴 시 종료 (remrob/freshrss 등 컨테이너 중지)
+# Start when needed (restores containers with restart: unless-stopped)
 docker desktop start     # 필요할 때 시작 (restart: unless-stopped 컨테이너 복구)
 ```
 Docker Desktop의 "Start Docker Desktop when you sign in" 옵션은 꺼져 있어, 재부팅 후에는 필요할 때만 `docker desktop start`로 띄운다.

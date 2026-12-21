@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""SLAM 실험 API(services/experiment/server.py)의 에러 경로 테스트.
+"""Error-path tests for the SLAM experiment API (services/experiment/server.py).
+
+Verify the HTTP contract using a fake workspace (sleep script), without ROS/Gazebo:
+  - Successful responses (/, /healthz, /api/status)
+  - 404 for unknown paths
+  - 409 for duplicate starts and stopping while idle
+  - 409 for an unbuilt workspace
+  - 413 for oversized payloads, 400 for malformed JSON
+  - Duration upper-bound clamping
+
+Run inside the ROS container with /experiment mounted:
+  python3 /experiment/test_server.py
+
+SLAM 실험 API(services/experiment/server.py)의 에러 경로 테스트.
 
 실제 ROS/Gazebo 없이 가짜 워크스페이스(sleep 스크립트)로 HTTP 계약만 검증한다:
   - 정상 응답(/, /healthz, /api/status)
@@ -38,6 +51,7 @@ os.environ['EXPERIMENT_RESULTS_DIR'] = RESULTS
 os.environ['EXPERIMENT_WORKSPACE'] = WS
 os.environ['EXPERIMENT_TIMEOUT_GRACE'] = '60'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Import after configuring the environment.
 import server  # noqa: E402  (env 설정 후 import)
 
 
@@ -132,7 +146,9 @@ class ExperimentApiTest(unittest.TestCase):
         finally:
             server.WORKSPACE = original
         self.assertEqual(code, 409)
-        self.assertIn('error', json.loads(body))
+        error = json.loads(body)['error']
+        self.assertIn('Workspace has not been built', error)
+        self.assertIn('워크스페이스가 빌드되지 않았습니다', error)
 
     def test_oversized_payload_413(self):
         self.wait_idle()
@@ -169,7 +185,10 @@ class ExperimentApiTest(unittest.TestCase):
 
 
 class PruneResultsTest(unittest.TestCase):
-    """결과 보존 정책(개수 + 용량) 단위 테스트."""
+    """Unit tests for result retention policies (count and capacity).
+
+    결과 보존 정책(개수 + 용량) 단위 테스트.
+    """
 
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='exp-prune-')
@@ -197,6 +216,7 @@ class PruneResultsTest(unittest.TestCase):
         for name in names:
             self._make_run(name, 1000)
         removed = server.prune_results(self.dir, 10, max_bytes=2500)
+        # Keep only the newest two (2000B); delete the older two.
         # 최신 2개(2000B)만 유지, 오래된 2개 삭제.
         self.assertEqual(sorted(os.listdir(self.dir)), names[-2:])
         self.assertEqual(len(removed), 2)
@@ -206,6 +226,7 @@ class PruneResultsTest(unittest.TestCase):
         for name in names:
             self._make_run(name, 1000)
         server.prune_results(self.dir, 1, max_bytes=1, active_run_id=names[0])
+        # Keep the newest run and the active directory even above the size limit.
         # 크기 초과여도 최신 실행과 실행 중 디렉터리는 남는다.
         self.assertEqual(sorted(os.listdir(self.dir)), [names[0], names[2]])
 

@@ -1,5 +1,21 @@
 #!/usr/bin/env python3
-"""UbeROS SLAM 실험 API (ROS 컨테이너 내부에서 실행).
+"""UbeROS SLAM experiment API (runs inside the ROS container).
+
+The browser panel (/experiment/) calls this narrow HTTP API:
+  GET  /              Minimal HTML UI
+  GET  /healthz       Health check
+  GET  /api/status    Execution state and the last experiment's metrics
+  POST /api/start     {"duration": 45} Start an experiment (one at a time)
+  POST /api/stop      Send SIGINT to the running experiment
+  GET  /api/results   Saved experiments and metrics
+  GET  /api/log       Tail of the current/last runner.log
+  POST /api/runs/<run_id>/evaluate  Offline bag re-evaluation (bag_eval)
+
+Security: no arbitrary command execution. Duration is limited to 10..600 and
+the script path is fixed. Only timestamp-shaped run IDs can be used in paths,
+preventing path traversal.
+
+UbeROS SLAM 실험 API (ROS 컨테이너 내부에서 실행).
 
 브라우저 패널(/experiment/)이 호출하는 좁은 HTTP API:
   GET  /              간단한 HTML UI
@@ -30,20 +46,31 @@ WORKSPACE = os.environ.get('EXPERIMENT_WORKSPACE', '/ros_ws')
 SCRIPT = os.path.join(WORKSPACE, 'src/uberos_slam_tools/scripts/slam_experiment.sh')
 PORT = int(os.environ.get('EXPERIMENT_PORT', '9100'))
 MIN_DURATION, MAX_DURATION = 10, 600
+# Run directory names are timestamps only; no other format is used in paths.
 # 실행 디렉터리 이름은 타임스탬프뿐이다. 이 형식 외에는 경로에 쓰지 않는다.
 RUN_ID_RE = re.compile(r'^\d{8}-\d{6}$')
+# Time limit for offline bag re-evaluation.
 # bag 오프라인 재평가 상한.
 EVAL_TIMEOUT = 300
 
+# Resource/timeout guards:
+# - Only one run is allowed (ExperimentManager.start rejects duplicates with 409).
+# - Run limit = duration + grace (startup/cleanup allowance); then TERM -> KILL.
 # 자원/타임아웃 가드:
 # - 동시 실행은 1개로 제한된다 (ExperimentManager.start 가 409 로 거부).
 # - 실행 상한 = duration + grace(기동·정리 여유). 초과 시 TERM → KILL.
 TIMEOUT_GRACE = max(0, int(os.environ.get('EXPERIMENT_TIMEOUT_GRACE', '180')))
+# Result count retention: automatically remove older run directories.
 # 결과 보존 개수: 오래된 실행 디렉터리는 자동 정리한다.
 MAX_RESULTS = max(1, int(os.environ.get('EXPERIMENT_MAX_RESULTS', '20')))
+# Result capacity retention (GB): after count pruning, remove oldest runs until
+# usage is below this limit. Nonpositive disables it; always keep the newest
+# run and the active directory.
 # 결과 보존 용량(GB): 개수 정리 후에도 이 용량을 넘으면 오래된 실행부터 삭제한다.
 # 0 이하면 용량 정책을 끈다. 가장 최근 실행과 실행 중인 디렉터리는 항상 보존한다.
 MAX_RESULT_BYTES = max(0, int(float(os.environ.get('EXPERIMENT_MAX_RESULT_GB', '10')) * 1_000_000_000))
+# Result age retention (days): delete runs older than this since modification
+# (nonpositive disables it).
 # 결과 보존 나이(일): 마지막 수정 후 이 기간이 지난 실행은 삭제한다 (0 이하면 비활성).
 MAX_RESULT_AGE_SECONDS = max(
     0, int(float(os.environ.get('EXPERIMENT_MAX_RESULT_AGE_DAYS', '30')) * 86400))
@@ -67,7 +94,10 @@ def read_metrics(run_dir):
 
 
 def dir_size(path):
-    """디렉터리 전체 크기(바이트). 읽기 실패한 파일은 건너뛴다."""
+    """Total directory size in bytes; skip files that cannot be read.
+
+    디렉터리 전체 크기(바이트). 읽기 실패한 파일은 건너뛴다.
+    """
     total = 0
     for root, _dirs, files in os.walk(path):
         for name in files:
@@ -79,7 +109,13 @@ def dir_size(path):
 
 
 def prune_results(results_dir, keep, max_bytes=0, max_age_seconds=0, active_run_id=None):
-    """최신 keep 개 + 총 max_bytes 이하 + max_age_seconds 이내만 남기고 정리한다.
+    """Retain the newest keep runs within max_bytes and max_age_seconds.
+
+    Never delete active_run_id or the newest run, regardless of policy
+    (protect newly created results). Nonpositive limits disable that policy.
+    Ignore cleanup failures so they cannot break experiment results or the API.
+
+    최신 keep 개 + 총 max_bytes 이하 + max_age_seconds 이내만 남기고 정리한다.
 
     active_run_id 는 실행 중인 디렉터리라 절대 삭제하지 않고, 가장 최근 실행도
     각 정책과 무관하게 유지한다(방금 만든 결과 보호). 0 이하 값은 해당 정책을
@@ -133,7 +169,10 @@ def prune_results(results_dir, keep, max_bytes=0, max_age_seconds=0, active_run_
 
 
 class ExperimentManager:
-    """단일 실험 프로세스의 생명주기를 직렬화한다."""
+    """Serialize the lifecycle of a single experiment process.
+
+    단일 실험 프로세스의 생명주기를 직렬화한다.
+    """
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -170,13 +209,13 @@ class ExperimentManager:
 
     def start(self, duration):
         if not os.path.exists(SCRIPT):
-            raise RuntimeError(f'실험 스크립트가 없습니다: {SCRIPT}')
+            raise RuntimeError(f'Experiment script not found / 실험 스크립트가 없습니다: {SCRIPT}')
         if not os.path.exists(os.path.join(WORKSPACE, 'install/setup.bash')):
-            raise RuntimeError('워크스페이스가 빌드되지 않았습니다 '
+            raise RuntimeError('Workspace has not been built / 워크스페이스가 빌드되지 않았습니다 '
                                '(colcon build --symlink-install --packages-select uberos_slam_tools)')
         with self.lock:
             if self._running():
-                raise RuntimeError('이미 실험이 실행 중입니다')
+                raise RuntimeError('An experiment is already running / 이미 실험이 실행 중입니다')
             self.run_id = datetime.now().strftime('%Y%m%d-%H%M%S')
             run_dir = os.path.join(RESULTS_DIR, self.run_id)
             os.makedirs(run_dir, exist_ok=True)
@@ -199,7 +238,10 @@ class ExperimentManager:
             return {'run_id': self.run_id, 'duration': duration}
 
     def _monitor(self, proc, log_file):
-        """타임아웃 감시 + 종료 후 결과 보존 정리 (백그라운드 스레드)."""
+        """Monitor timeout and prune results after exit (background thread).
+
+        타임아웃 감시 + 종료 후 결과 보존 정리 (백그라운드 스레드).
+        """
         while proc.poll() is None:
             if self.deadline is not None and time.monotonic() > self.deadline:
                 self.timed_out = True
@@ -229,7 +271,10 @@ class ExperimentManager:
 
     @staticmethod
     def _force_cleanup():
-        """KILL 이후 남은 시뮬레이터 자식들을 회수한다 (이 컨테이너 내부 한정)."""
+        """Reap simulator children left after KILL (inside this container only).
+
+        KILL 이후 남은 시뮬레이터 자식들을 회수한다 (이 컨테이너 내부 한정).
+        """
         for pattern in ('tb3_simulation_launch.py', 'gz sim -r -s',
                         'nav2_container', 'slam_toolbox'):
             subprocess.run(['pkill', '-KILL', '-f', pattern],
@@ -238,7 +283,9 @@ class ExperimentManager:
     def stop(self):
         with self.lock:
             if not self._running():
-                raise RuntimeError('실행 중인 실험이 없습니다')
+                raise RuntimeError('No experiment is running / 실행 중인 실험이 없습니다')
+            # Noninteractive background jobs inherit SIGINT as ignored, so send
+            # TERM instead (the script's INT/TERM trap cleans up and exits).
             # 비대화형 background job 은 SIGINT 가 무시 상태로 상속되므로 TERM 을
             # 보낸다 (스크립트의 INT/TERM 트랩이 정리 후 종료한다).
             os.killpg(os.getpgid(self.proc.pid), signal.SIGTERM)
@@ -246,7 +293,10 @@ class ExperimentManager:
             return {'stopping': self.run_id}
 
     def _escalate(self, pid, grace=30):
-        """TERM 으로 끝나지 않으면 KILL 로 회수한다."""
+        """Use KILL to reap a process that does not exit after TERM.
+
+        TERM 으로 끝나지 않으면 KILL 로 회수한다.
+        """
         for _ in range(grace * 2):
             time.sleep(0.5)
             try:
@@ -284,22 +334,27 @@ class ExperimentManager:
         return runs
 
     def evaluate(self, run_id, delta=1.0, max_dt=0.05):
-        """저장된 bag 을 bag_eval 로 재평가해 <run>/offline 에 지표를 남긴다."""
+        """Re-evaluate a saved bag with bag_eval into <run>/offline metrics.
+
+        저장된 bag 을 bag_eval 로 재평가해 <run>/offline 에 지표를 남긴다.
+        """
         if not RUN_ID_RE.match(run_id):
-            raise RuntimeError('잘못된 실행 ID 입니다')
+            raise RuntimeError('Invalid run ID / 잘못된 실행 ID 입니다')
         if not (0 < delta <= 60) or not (0 < max_dt <= 1):
-            raise ValueError('delta 는 (0,60], max_dt 는 (0,1] 범위여야 합니다')
+            raise ValueError('delta must be in (0,60] and max_dt in (0,1] / '
+                             'delta 는 (0,60], max_dt 는 (0,1] 범위여야 합니다')
         if not self.eval_lock.acquire(blocking=False):
-            raise RuntimeError('재평가가 이미 진행 중입니다')
+            raise RuntimeError('Re-evaluation is already in progress / 재평가가 이미 진행 중입니다')
         try:
             if self._running():
-                raise RuntimeError('실험이 실행 중입니다. 종료 후 재평가하세요')
+                raise RuntimeError('An experiment is running; re-evaluate after it finishes / '
+                                   '실험이 실행 중입니다. 종료 후 재평가하세요')
             if not os.path.exists(os.path.join(WORKSPACE, 'install/setup.bash')):
-                raise RuntimeError('워크스페이스가 빌드되지 않았습니다')
+                raise RuntimeError('Workspace has not been built / 워크스페이스가 빌드되지 않았습니다')
             run_dir = os.path.join(RESULTS_DIR, run_id)
             bag = os.path.join(run_dir, 'bag')
             if not os.path.exists(os.path.join(bag, 'metadata.yaml')):
-                raise RuntimeError('bag 이 없습니다 (실행 결과 확인)')
+                raise RuntimeError('Bag not found (check the run results) / bag 이 없습니다 (실행 결과 확인)')
             out = os.path.join(run_dir, 'offline')
             cmd = ['ros2', 'run', 'uberos_slam_tools', 'bag_eval',
                    '--bag', bag, '--out', out,
@@ -315,17 +370,17 @@ class ExperimentManager:
                 proc = subprocess.run(cmd, cwd=WORKSPACE, env=env, timeout=EVAL_TIMEOUT,
                                       capture_output=True, text=True)
             except subprocess.TimeoutExpired:
-                raise RuntimeError(f'재평가 타임아웃 ({EVAL_TIMEOUT}s)') from None
+                raise RuntimeError(f'Re-evaluation timed out / 재평가 타임아웃 ({EVAL_TIMEOUT}s)') from None
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or '').strip()[-500:]
-                raise RuntimeError(f'재평가 실패: {detail}')
+                raise RuntimeError(f'Re-evaluation failed / 재평가 실패: {detail}')
             return {'run_id': run_id, 'offline_metrics': read_metrics(out)}
         finally:
             self.eval_lock.release()
 
 
 INDEX_HTML = """<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>UbeROS SLAM Lab</title>
+<html lang="en"><head><meta charset="utf-8"><title>UbeROS SLAM Lab</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:1.2rem;background:#111;color:#ddd}
 button{padding:.4rem .8rem;margin-right:.5rem}input{width:5rem}
@@ -333,14 +388,60 @@ table{border-collapse:collapse;margin-top:1rem}td,th{border:1px solid #444;paddi
 pre{background:#000;padding:.6rem;max-height:16rem;overflow:auto}
 </style></head><body>
 <h2>SLAM Lab</h2>
-<p>TB3 + Nav2 + SLAM Toolbox 실험을 ROS 컨테이너 안에서 실행합니다.</p>
-<p>길이(초): <input id="duration" type="number" min="10" max="600" value="45">
+<label>Language <select id="language">
+<option value="en">English</option><option value="ko">한국어 (Korean)</option>
+</select></label>
+<p data-i18n="description">Run TB3 + Nav2 + SLAM Toolbox experiments inside the ROS container.</p>
+<p><span data-i18n="duration">Duration (s):</span> <input id="duration" type="number" min="10" max="600" value="45">
 <button onclick="start()">Start</button>
 <button onclick="stop()">Stop</button></p>
-<p id="status">불러오는 중…</p>
+<p id="status">Loading…</p>
 <table id="metrics"></table>
 <h3>Log</h3><pre id="log"></pre>
 <script>
+const translations = {
+  en: {
+    description: 'Run TB3 + Nav2 + SLAM Toolbox experiments inside the ROS container.',
+    duration: 'Duration (s):',
+    loading: 'Loading…',
+    error: 'Error: ',
+  },
+  ko: {
+    description: 'TB3 + Nav2 + SLAM Toolbox 실험을 ROS 컨테이너 안에서 실행합니다.',
+    duration: '길이(초):',
+    loading: '불러오는 중…',
+    error: '오류: ',
+  },
+};
+const languageKey = 'uberos.language';
+let savedLanguage;
+try { savedLanguage = localStorage.getItem(languageKey); }
+catch (error) {
+  if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error;
+  console.warn('Language preference storage is unavailable; using browser language.', error);
+}
+let language = ['en', 'ko'].includes(savedLanguage) ? savedLanguage :
+  (/^ko(?:-|$)/i.test(navigator.language) ? 'ko' : 'en');
+function renderLanguage() {
+  document.documentElement.lang = language;
+  document.getElementById('language').value = language;
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = translations[language][el.dataset.i18n];
+  });
+}
+document.getElementById('language').addEventListener('change', (event) => {
+  language = event.target.value;
+  try { localStorage.setItem(languageKey, language); }
+  catch (error) {
+    if (!(error instanceof DOMException) ||
+        !['SecurityError', 'QuotaExceededError'].includes(error.name)) throw error;
+    console.warn('Language preference could not be saved; it applies to this page only.', error);
+  }
+  renderLanguage();
+  refresh();
+});
+renderLanguage();
+document.getElementById('status').textContent = translations[language].loading;
 async function call(path, init) {
   const r = await fetch(path, init); const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || r.status); return body;
@@ -357,7 +458,7 @@ async function refresh() {
     renderMetrics(s.metrics);
     const log = await call('api/log');
     document.getElementById('log').textContent = log;
-  } catch (e) { document.getElementById('status').textContent = '오류: ' + e.message; }
+  } catch (e) { document.getElementById('status').textContent = translations[language].error + e.message; }
 }
 async function start() {
   const duration = Number(document.getElementById('duration').value);

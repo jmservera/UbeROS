@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""MCAP bag 오프라인 재평가: 시뮬레이터 없이 지도/궤적/metrics 를 재생성한다.
+"""Offline MCAP bag evaluation: regenerate maps, trajectories, and metrics without a simulator.
+MCAP bag 오프라인 재평가: 시뮬레이터 없이 지도/궤적/metrics 를 재생성한다.
 
+Use only topics recorded in the bag:
+  /map   (nav_msgs/OccupancyGrid) → map.pgm + map.yaml (last map)
+  /odom  (nav_msgs/Odometry)      → ref.tum
+  /tf, /tf_static (tf2_msgs/TFMessage) → compose map -> base_footprint → est.tum
 bag 에 기록된 토픽만 사용한다:
   /map   (nav_msgs/OccupancyGrid) → map.pgm + map.yaml (마지막 지도)
   /odom  (nav_msgs/Odometry)      → ref.tum
   /tf, /tf_static (tf2_msgs/TFMessage) → map -> base_footprint 합성 → est.tum
 
+Then compute ATE/RPE with eval_slam (against GT with --gt, otherwise against ref).
+Repeat comparisons using the same bag with different evaluation parameters (--delta, --max-dt).
 이후 eval_slam 으로 ATE/RPE 를 계산한다 (--gt 가 있으면 GT 기준, 없으면 ref 기준).
 같은 bag 으로 평가 파라미터(--delta, --max-dt)를 바꿔 반복 비교할 수 있다.
 
+Usage:
 사용:
   ros2 run uberos_slam_tools bag_eval --bag /ros_ws/results/run1/bag \
       --out /ros_ws/results/run1/offline --gt /ros_ws/results/run1/gt.tum
@@ -42,6 +50,7 @@ def open_reader(path):
     return reader, topics
 
 
+# --- 3D transforms (numpy only) ----------------------------------------------
 # --- 3D 변환 (numpy 만 사용) -------------------------------------------------
 class Transform:
     def __init__(self, p, q):
@@ -81,7 +90,9 @@ def rotate(q, v):
 
 
 def lookup(edges, target, source):
-    """target 프레임 기준 source 포즈를 최신 엣지 그래프에서 BFS 로 찾는다."""
+    """Find the source pose in the target frame by BFS over the latest edge graph.
+    target 프레임 기준 source 포즈를 최신 엣지 그래프에서 BFS 로 찾는다.
+    """
     queue = deque([(target, Transform.identity())])
     seen = {target}
     while queue:
@@ -108,6 +119,7 @@ def latest_edges(latest, static):
     return edges
 
 
+# --- Write artifacts --------------------------------------------------------
 # --- 산출물 기록 -------------------------------------------------------------
 def write_map(msg, out_dir):
     width, height = msg.info.width, msg.info.height
@@ -116,6 +128,7 @@ def write_map(msg, out_dir):
     image = np.full((height, width), 205, dtype=np.uint8)
     image[data == 0] = 254
     image[data >= 100] = 0
+    # The ROS origin is bottom-left; image rows run top to bottom.
     image = np.flipud(image)  # ROS 원점은 좌하단, 이미지 행은 위→아래
     path = os.path.join(out_dir, 'map.pgm')
     with open(path, 'wb') as handle:
@@ -164,6 +177,7 @@ def run_bag(bag, out_dir):
                     target[(tr.header.frame_id, tr.child_frame_id)] = Transform(
                         (t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
                 if topic == '/tf':
+                    # Sample at 10 Hz using base_footprint update timestamps.
                     # base_footprint 갱신 시각 기준으로 10Hz 샘플링한다.
                     stamp = None
                     for tr in msg.transforms:
@@ -186,24 +200,28 @@ def run_bag(bag, out_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--bag', required=True, help='MCAP bag 디렉터리')
+    parser.add_argument('--bag', required=True, help='MCAP bag directory / MCAP bag 디렉터리')
     parser.add_argument('--out', default=None,
-                        help='출력 디렉터리 (기본: <bag>/../offline_eval)')
-    parser.add_argument('--gt', default=None, help='GT TUM (있으면 이를 참조로 평가)')
+                        help='Output directory (default: <bag>/../offline_eval) / '
+                             '출력 디렉터리 (기본: <bag>/../offline_eval)')
+    parser.add_argument('--gt', default=None,
+                        help='GT TUM (use as reference if provided) / GT TUM (있으면 이를 참조로 평가)')
     parser.add_argument('--ref-label', default=None)
-    parser.add_argument('--delta', type=float, default=1.0, help='RPE 간격 [s]')
-    parser.add_argument('--max-dt', type=float, default=0.05, help='연관 최대 시간차 [s]')
+    parser.add_argument('--delta', type=float, default=1.0, help='RPE interval [s] / RPE 간격 [s]')
+    parser.add_argument('--max-dt', type=float, default=0.05,
+                        help='Maximum association time difference [s] / 연관 최대 시간차 [s]')
     args = parser.parse_args()
 
     out_dir = args.out or os.path.join(os.path.dirname(os.path.abspath(args.bag)), 'offline_eval')
     os.makedirs(out_dir, exist_ok=True)
 
     est_path, ref_path, map_path, est_count = run_bag(args.bag, out_dir)
-    print(f'map: {map_path or "(없음)"}')
+    print(f'map: {map_path or "(none) / (없음)"}')
     print(f'est.tum: {est_count} poses  ref.tum: {ref_path}')
 
     if est_count == 0:
-        raise SystemExit('ERROR: map->base_footprint 를 bag 에서 복원하지 못했습니다 (/tf 확인)')
+        raise SystemExit('ERROR: Could not reconstruct map->base_footprint from the bag (check /tf) / '
+                         'ERROR: map->base_footprint 를 bag 에서 복원하지 못했습니다 (/tf 확인)')
 
     ref = args.gt or ref_path
     label = args.ref_label or ('GT' if args.gt else 'Gazebo DiffDrive odometry (bag)')

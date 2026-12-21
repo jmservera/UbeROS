@@ -56,6 +56,10 @@
 <body>
 
 <header class="hero">
+  <nav aria-label="언어 선택 / Language">
+    <a href="beginner-project-tutorial.en.html" lang="en" hreflang="en" onclick="this.hash = window.location.hash">English</a> |
+    <a href="beginner-project-tutorial.html" lang="ko" hreflang="ko" aria-current="page" onclick="this.hash = window.location.hash">한국어</a>
+  </nav>
   <h1>UbeROS로 첫 ROS 2 프로젝트 만들기</h1>
   <p>브라우저만으로 로봇 소프트웨어를 만들고, 움직이고, 측정하는 초보자 실습 가이드</p>
 </header>
@@ -94,6 +98,11 @@
 <div class="callout">
   <strong>필요한 것:</strong> Windows PC + 브라우저. UbeROS 스택이 실행 중이어야 합니다.
   프로그래밍 경험이 조금 있으면 충분하고, ROS 경험은 필요 없습니다.
+</div>
+<div class="callout" lang="en">
+  <strong>Language options:</strong> the native SLAM Lab panel and standalone <code>/experiment/</code> web page offer English/Korean selectors.
+  The initial language follows your browser locale; an explicit choice is saved when browser storage is available.
+  CLI/API diagnostics include both English and Korean.
 </div>
 </section>
 
@@ -171,6 +180,7 @@ ros2 topic echo /turtle1/pose --once</code></pre>
 <p><code>/clock</code>은 시뮬레이션 시간, <code>/turtle1/pose</code>는 거북이의 위치·각도입니다. <code>--once</code>는 메시지 하나만 받고 종료합니다.</p>
 <h4>3) 노드의 속도 관찰</h4>
 <pre><code>ros2 topic hz /turtle1/pose
+# Press Ctrl+C after checking
 # 확인 후 Ctrl+C
 </code></pre>
 <div class="callout ok">
@@ -357,7 +367,9 @@ class DriveCircle(Node):
 
     def on_timer(self):
         msg = Twist()
+        # Move forward at 0.15 m/s
         msg.linear.x = 0.15   # 앞으로 0.15 m/s
+        # Turn at 0.5 rad per second
         msg.angular.z = 0.5   # 초당 0.5 rad 회전
         self.publisher.publish(msg)
 
@@ -370,6 +382,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        # Stop
         node.publisher.publish(Twist())  # 정지
         node.destroy_node()
         if rclpy.ok():
@@ -443,14 +456,17 @@ ros2 topic echo /map --field info --once</code></pre>
 <pre><code>source /opt/ros/jazzy/setup.bash
 source /ros_ws/install/setup.bash
 
+# Check run IDs
 # 실행 ID 확인
 curl -s http://localhost:8080/experiment/api/results | head -c 300
 
+# Reevaluate with the default parameter (delta=1.0)
 # 기본 파라미터(delta=1.0)로 재평가
 ros2 run uberos_slam_tools bag_eval \
   --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d1 \
   --gt /results/&lt;RUN_ID&gt;/gt.tum --delta 1.0
 
+# Reevaluate over a shorter interval (delta=0.5)
 # 더 짧은 구간(delta=0.5)으로 재평가
 ros2 run uberos_slam_tools bag_eval \
   --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d05 \

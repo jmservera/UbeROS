@@ -15,6 +15,11 @@ if [ -f /ros_ws/install/setup.bash ]; then
 fi
 set -u
 
+# Optional physical robot integration: when UBEROS_DISCOVERY_SERVER_HOST is set,
+# use a copy of the active DDS profile with its discovery server address
+# replaced by that host. This points to a robot-accessible discovery server
+# (on the robot or a shared host). Write under /tmp because /etc/ros may be
+# read-only; without this setting, keep the default profile.
 # 물리 로봇 연동(선택): UBEROS_DISCOVERY_SERVER_HOST 가 설정되면 active DDS 프로필의
 # discovery server 주소를 그 호스트로 바꾼 사본을 사용한다. 로봇이 접근 가능한
 # discovery server(로봇 또는 공용 호스트)를 가리키게 하기 위함이다. /etc/ros 는
@@ -34,6 +39,7 @@ fi
 ttyd --port 7681 --writable --url-arg --cwd /ros_ws /usr/local/bin/uberos-term &
 TTYD_PID=$!
 
+# Optional SLAM experiment API: start only when services/experiment is mounted.
 # SLAM 실험 API (선택): services/experiment 가 마운트된 경우에만 기동한다.
 EXP_PID=""
 if [ -f /experiment/server.py ]; then

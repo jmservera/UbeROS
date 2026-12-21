@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your First ROS 2 Project with UbeROS — A Hands-on Beginner's Guide</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 1.2rem 4rem;
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+    background: #0f1115; color: #d7dde5; line-height: 1.7;
+  }
+  header.hero {
+    max-width: 1000px; margin: 0 auto; padding: 3rem 0 1rem;
+    border-bottom: 1px solid #232a35;
+  }
+  header.hero h1 { margin: 0 0 .4rem; font-size: 2rem; color: #f2f6fb; }
+  header.hero p { margin: 0; color: #8b97a8; }
+  main { max-width: 1000px; margin: 0 auto; }
+  section { padding-top: 2.4rem; }
+  h2 { font-size: 1.4rem; color: #f2f6fb; border-left: 4px solid #4f9cf9; padding-left: .6rem; }
+  h3 { font-size: 1.1rem; color: #cfe2ff; margin-top: 1.8rem; }
+  h4 { font-size: 1rem; color: #a9c7ea; margin: 1.2rem 0 .4rem; }
+  a { color: #6fb3ff; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .93rem; }
+  th, td { border: 1px solid #263042; padding: .45rem .65rem; text-align: left; vertical-align: top; }
+  th { background: #161c26; color: #cfe2ff; }
+  tr:nth-child(even) td { background: #121721; }
+  code { background: #1a212d; border: 1px solid #263042; border-radius: 4px; padding: 0 .3rem; font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
+  pre {
+    background: #0a0d12; border: 1px solid #263042; border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; font-size: .88rem; line-height: 1.55;
+  }
+  pre code { background: none; border: none; padding: 0; }
+  .callout { border-left: 4px solid #4f9cf9; background: #131a24; padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1rem 0; }
+  .callout.warn { border-color: #f0b429; }
+  .callout.danger { border-color: #e5534b; }
+  .callout.ok { border-color: #57d38c; }
+  .callout strong { color: #f2f6fb; }
+  .exercise {
+    border: 1px solid #263042; border-radius: 10px; padding: 1rem 1.2rem;
+    margin: 1.4rem 0; background: #11161f;
+  }
+  .exercise > h3 { margin-top: 0; color: #a6e3a1; }
+  .tag { display: inline-block; font-size: .72rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid #2f3b4f; color: #9fb3cc; margin-left: .4rem; vertical-align: middle; }
+  nav.toc { background: #131822; border: 1px solid #232a35; border-radius: 10px; padding: 1rem 1.4rem; margin-top: 1.6rem; }
+  nav.toc ol { margin: .4rem 0 0; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; }
+  .tree { font-family: Consolas, monospace; font-size: .88rem; line-height: 1.5; }
+  footer { max-width: 1000px; margin: 3rem auto 0; padding-top: 1.2rem; border-top: 1px solid #232a35; color: #7d899a; font-size: .9rem; }
+  @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav aria-label="Language">
+    <a href="beginner-project-tutorial.en.html" lang="en" hreflang="en" aria-current="page" onclick="this.hash = window.location.hash">English</a> |
+    <a href="beginner-project-tutorial.html" lang="ko" hreflang="ko" onclick="this.hash = window.location.hash">한국어</a>
+  </nav>
+  <h1>Your First ROS 2 Project with UbeROS</h1>
+  <p>A hands-on beginner's guide to building, moving, and measuring robot software using only a browser</p>
+</header>
+
+<main>
+
+<nav class="toc" aria-label="Table of contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#goal">What you will build</a></li>
+    <li><a href="#concepts">Essential concepts in 10 minutes</a></li>
+    <li><a href="#ready">Preparation: check your environment</a></li>
+    <li><a href="#tour">A tour of UbeROS</a></li>
+    <li><a href="#ex1">Exercise 1: talk to ROS 2</a></li>
+    <li><a href="#ex2">Exercise 2: your first package</a></li>
+    <li><a href="#ex3">Exercise 3: move the robot</a></li>
+    <li><a href="#ex4">Exercise 4: SLAM experiments and metrics</a></li>
+    <li><a href="#ex5">Exercise 5: compare bag reevaluations</a></li>
+    <li><a href="#trouble">Common stumbling blocks</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+    <li><a href="#next">Next challenges</a></li>
+  </ol>
+</nav>
+
+<!-- ===================================================================== -->
+<section id="goal">
+<h2>1. What you will build <span class="tag">About 40 minutes</span></h2>
+<p>By the end of this guide, you will be able to:</p>
+<ul>
+  <li>Open and use a ROS 2 terminal and code editor in your browser.</li>
+  <li>Create, build, and run <strong>your first ROS 2 package</strong> (<code>my_first_ros</code>).</li>
+  <li>Write a node that moves the robot and observe sensor topics.</li>
+  <li>Run experiments in SLAM Lab and read <strong>ATE/RPE</strong> metrics.</li>
+  <li><strong>Reevaluate saved bags offline</strong> and compare different conditions.</li>
+</ul>
+<div class="callout">
+  <strong>What you need:</strong> a Windows PC and a browser. The UbeROS stack must be running.
+  A little programming experience is enough; no ROS experience is required.
+</div>
+<div class="callout" lang="en">
+  <strong>Language options:</strong> the native SLAM Lab panel and standalone <code>/experiment/</code> web page offer English/Korean selectors.
+  The initial language follows your browser locale; an explicit choice is saved when browser storage is available.
+  CLI/API diagnostics include both English and Korean.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="concepts">
+<h2>2. Essential concepts in 10 minutes</h2>
+<table>
+  <tr><th>Term</th><th>Analogy</th><th>Explanation</th></tr>
+  <tr><td><strong>Node</strong></td><td>A worker with one job</td><td>A running program, such as a sensor reader or wheel controller.</td></tr>
+  <tr><td><strong>Topic</strong></td><td>A broadcast channel</td><td>A channel for nodes to exchange messages, such as <code>/scan</code> (lidar) or <code>/cmd_vel</code> (velocity commands).</td></tr>
+  <tr><td><strong>Message</strong></td><td>Broadcast content</td><td>The data format carried by a topic, such as <code>std_msgs/String</code> or <code>geometry_msgs/Twist</code>.</td></tr>
+  <tr><td><strong>Service</strong></td><td>A phone inquiry</td><td>A single request → response exchange.</td></tr>
+  <tr><td><strong>Package</strong></td><td>A project folder</td><td>A unit containing nodes, configuration, and executables. In this guide, you will create <code>my_first_ros</code>.</td></tr>
+  <tr><td><strong>Workspace</strong></td><td>A work area</td><td>A folder containing multiple packages. Here, it is <code>/ros_ws</code> (= <code>~/uberos-workspace</code> on your PC).</td></tr>
+  <tr><td><strong>colcon</strong></td><td>A construction foreman</td><td>A tool that builds the packages in a workspace together.</td></tr>
+  <tr><td><strong>launch</strong></td><td>A scenario script</td><td>Configuration that starts multiple nodes together, for example simulator + Nav2 + SLAM.</td></tr>
+  <tr><td><strong>TF</strong></td><td>Map coordinate frames</td><td>Relationships between coordinate frames, such as map → odom → base_footprint. The basis of robot pose tracking.</td></tr>
+  <tr><td><strong>SLAM</strong></td><td>Drawing a map</td><td>Estimating position while building a map (for example, slam_toolbox).</td></tr>
+  <tr><td><strong>bag</strong></td><td>A black-box recording</td><td>Records topic messages to files for later replay and reevaluation.</td></tr>
+  <tr><td><strong>ATE / RPE</strong></td><td>Test scores</td><td>Measure how far the estimated trajectory differs from the actual (reference) trajectory. ATE is overall position error; RPE is relative error over short intervals.</td></tr>
+</table>
+<p>If ROS 2 is new to you, remember this flow:</p>
+<pre><code>Sensor node ──(/scan)──▶ SLAM node ──(/map)──▶ Save map
+     ▲                     │
+     └── Wheel control ◀─(/cmd_vel)── Your node</code></pre>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ready">
+<h2>3. Preparation: check your environment</h2>
+<p>Check that the UbeROS stack is running. In Windows Terminal (PowerShell):</p>
+<pre><code>wsl -d Ubuntu -- bash -lc "docker ps --format \"table {{.Names}}\t{{.Status}}\""</code></pre>
+<p>If all 9 containers show <code>healthy</code>, you are ready.</p>
+<div class="callout warn">
+  <strong>If the stack is stopped:</strong> run the following in PowerShell.
+  <pre><code>wsl -d Ubuntu -- bash -lc "cd ~/projects/UbeROS &amp;&amp; docker compose -f compose.yaml -f compose.override.wsl.yaml up -d"</code></pre>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="tour">
+<h2>4. A tour of UbeROS</h2>
+<p>Open <a href="http://localhost:8080">http://localhost:8080</a> in your browser.</p>
+<table>
+  <tr><th>Menu / panel</th><th>Purpose</th></tr>
+  <tr><td><strong>Terminal</strong></td><td>A terminal for ROS 2 commands. Its tmux session survives reconnections.</td></tr>
+  <tr><td><strong>Code Editor</strong></td><td>A VS Code-based editor. Edit the workspace (<code>/ros_ws/src</code>) directly.</td></tr>
+  <tr><td><strong>ROS Status</strong></td><td>rosbridge connection status, node list, and <code>/rosout</code> logs.</td></tr>
+  <tr><td><strong>Simulators</strong></td><td>Start/stop Gazebo (web 3D) and Turtlesim (remote display).</td></tr>
+  <tr><td><strong>SLAM Lab</strong></td><td>Start/stop TB3, Nav2, and SLAM experiments and view metrics.</td></tr>
+</table>
+<div class="callout">
+  <strong>Opening panels:</strong> click the <strong>Panels</strong> menu at the top and select an item. Open panels have a check mark (☑); click again to close them.
+  To maximize a panel, use the square icon in the Golden Layout header; to detach it into a new window, use the pop-out icon.
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex1">
+<h2>5. Exercise 1: talk to ROS 2</h2>
+<div class="exercise">
+<h3>Goal: observe the running ROS graph</h3>
+<p>Open the <strong>Terminal</strong> panel and run these commands one line at a time.</p>
+<h4>1) List active nodes</h4>
+<pre><code>ros2 node list</code></pre>
+<p>Expected output (excerpt):</p>
+<pre><code>/rosapi
+/rosbridge_websocket
+/ros_gz_bridge
+/turtlesim</code></pre>
+<h4>2) List topics and inspect their data</h4>
+<pre><code>ros2 topic list
+ros2 topic echo /clock --once
+ros2 topic echo /turtle1/pose --once</code></pre>
+<p><code>/clock</code> is simulation time; <code>/turtle1/pose</code> is the turtle's position and angle. <code>--once</code> exits after receiving one message.</p>
+<h4>3) Observe a node's publication rate</h4>
+<pre><code>ros2 topic hz /turtle1/pose
+# Press Ctrl+C after checking
+</code></pre>
+<div class="callout ok">
+<strong>Key idea:</strong> nodes connect through topics. <code>ros2 topic echo</code> itself becomes a node that "subscribes" to the topic.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex2">
+<h2>6. Exercise 2: create your first package</h2>
+<div class="exercise">
+<h3>Goal: create and run a node that publishes to /hello every second</h3>
+
+<h4>1) Create the folder structure (Terminal)</h4>
+<pre><code>mkdir -p /ros_ws/src/my_first_ros/my_first_ros
+mkdir -p /ros_ws/src/my_first_ros/resource
+cd /ros_ws/src/my_first_ros</code></pre>
+
+<h4>2) Create 6 files (Code Editor)</h4>
+<p>Open the <strong>Code Editor</strong> panel and expand <code>/ros_ws/src/my_first_ros</code>. Create each file and paste in the following contents.</p>
+
+<p><strong>① resource/my_first_ros</strong> (empty file)</p>
+
+<p><strong>② my_first_ros/__init__.py</strong> (empty file)</p>
+
+<p><strong>③ package.xml</strong></p>
+<pre><code>&lt;?xml version="1.0"?&gt;
+&lt;?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?&gt;
+&lt;package format="3"&gt;
+  &lt;name&gt;my_first_ros&lt;/name&gt;
+  &lt;version&gt;0.0.1&lt;/version&gt;
+  &lt;description&gt;First ROS 2 package for the UbeROS introductory exercises&lt;/description&gt;
+  &lt;maintainer email="you@example.com"&gt;you&lt;/maintainer&gt;
+  &lt;license&gt;MIT&lt;/license&gt;
+
+  &lt;buildtool_depend&gt;ament_python&lt;/buildtool_depend&gt;
+
+  &lt;exec_depend&gt;rclpy&lt;/exec_depend&gt;
+  &lt;exec_depend&gt;std_msgs&lt;/exec_depend&gt;
+  &lt;exec_depend&gt;geometry_msgs&lt;/exec_depend&gt;
+
+  &lt;export&gt;
+    &lt;build_type&gt;ament_python&lt;/build_type&gt;
+  &lt;/export&gt;
+&lt;/package&gt;</code></pre>
+
+<p><strong>④ setup.py</strong></p>
+<pre><code>from setuptools import find_packages, setup
+
+package_name = 'my_first_ros'
+
+setup(
+    name=package_name,
+    version='0.0.1',
+    packages=find_packages(exclude=['test']),
+    data_files=[
+        ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+    ],
+    install_requires=['setuptools'],
+    zip_safe=True,
+    maintainer='you',
+    maintainer_email='you@example.com',
+    description='First ROS 2 package for the UbeROS introductory exercises',
+    license='MIT',
+    tests_require=['pytest'],
+    entry_points={
+        'console_scripts': [
+            'hello_publisher = my_first_ros.hello_publisher:main',
+            'drive_circle = my_first_ros.drive_circle:main',
+        ],
+    },
+)</code></pre>
+
+<p><strong>⑤ setup.cfg</strong></p>
+<pre><code>[develop]
+script_dir=$base/lib/my_first_ros
+[install]
+install_scripts=$base/lib/my_first_ros</code></pre>
+
+<p><strong>⑥ my_first_ros/hello_publisher.py</strong></p>
+<pre><code>import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class HelloPublisher(Node):
+    def __init__(self):
+        super().__init__('hello_publisher')
+        self.publisher = self.create_publisher(String, '/hello', 10)
+        self.count = 0
+        self.create_timer(1.0, self.on_timer)
+
+    def on_timer(self):
+        msg = String()
+        msg.data = f'Hello ROS 2! ({self.count})'
+        self.publisher.publish(msg)
+        self.get_logger().info(f'Published: {msg.data}')
+        self.count += 1
+
+
+def main():
+    rclpy.init()
+    node = HelloPublisher()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()</code></pre>
+
+<h4>3) Build (Terminal)</h4>
+<pre><code>cd /ros_ws
+colcon build --symlink-install --packages-select my_first_ros
+source install/setup.bash</code></pre>
+<p>Expected output:</p>
+<pre><code>Starting &gt;&gt;&gt; my_first_ros
+Finished &lt;&lt;&lt; my_first_ros [2.48s]
+
+Summary: 1 package finished [2.78s]</code></pre>
+
+<h4>4) Run and verify</h4>
+<p>Open <strong>2</strong> terminals (the <code>+</code> button in the terminal panel). Run the node in the first:</p>
+<pre><code>ros2 run my_first_ros hello_publisher</code></pre>
+<p>Subscribe in the second terminal:</p>
+<pre><code>ros2 topic echo /hello</code></pre>
+<p>Expected output:</p>
+<pre><code>data: Hello ROS 2! (3)
+---</code></pre>
+<p>After checking, press <code>Ctrl+C</code> in both terminals to stop.</p>
+
+<div class="callout">
+  <strong>What just happened?</strong>
+  <ul>
+    <li>A class inheriting from <code>Node</code> becomes a node (named <code>hello_publisher</code>).</li>
+    <li><code>create_publisher(String, '/hello', 10)</code>: a publisher that sends strings on the <code>/hello</code> channel. The final number, 10, is the message queue size (QoS).</li>
+    <li><code>create_timer(1.0, ...)</code>: runs <code>on_timer</code> every second.</li>
+    <li><code>entry_points</code> makes it runnable with <code>ros2 run my_first_ros hello_publisher</code>.</li>
+  </ul>
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex3">
+<h2>7. Exercise 3: move the robot</h2>
+<div class="exercise">
+<h3>Goal: launch the TurtleBot3 simulator yourself and drive it with your node</h3>
+<div class="callout warn">
+  <strong>Before you start:</strong> here you launch the <strong>experiment simulator</strong> (Gazebo Harmonic inside the ROS container) directly.
+  The <strong>Simulators</strong> menu at the top right (web 3D view) is a separate Gazebo (Ionic) service and is not connected to this experiment robot.
+  In this exercise, you drive the robot <strong>headlessly</strong> and observe it through topics.
+</div>
+
+<h4>1) Launch the experiment simulator (terminal A)</h4>
+<p>Switch to domain 77 to isolate it from the UbeROS stack, then launch.</p>
+<pre><code>unset ROS_DISCOVERY_SERVER FASTDDS_DEFAULT_PROFILES_FILE
+export ROS_DOMAIN_ID=77
+source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+ros2 launch nav2_bringup tb3_simulation_launch.py \
+  slam:=True use_rviz:=False headless:=True \
+  world:=/ros_ws/src/uberos_slam_tools/worlds/tb3_sandbox_gt.sdf.xacro</code></pre>
+
+<h4>2) Add a driving node (terminal B)</h4>
+<p>In Code Editor, create <strong>my_first_ros/drive_circle.py</strong>.</p>
+<pre><code>import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.node import Node
+
+
+class DriveCircle(Node):
+    def __init__(self):
+        super().__init__('drive_circle')
+        self.publisher = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.create_timer(0.1, self.on_timer)
+
+    def on_timer(self):
+        msg = Twist()
+        msg.linear.x = 0.15   # Move forward at 0.15 m/s
+        msg.angular.z = 0.5   # Turn at 0.5 rad per second
+        self.publisher.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = DriveCircle()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.publisher.publish(Twist())  # Stop
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()</code></pre>
+<p>Build and run (terminal B must use <strong>the same domain 77</strong> as terminal A):</p>
+<pre><code>export ROS_DOMAIN_ID=77
+cd /ros_ws
+colcon build --symlink-install --packages-select my_first_ros
+source install/setup.bash
+ros2 run my_first_ros drive_circle</code></pre>
+
+<h4>3) Observe (a second window for terminal B, or a new terminal)</h4>
+<pre><code>export ROS_DOMAIN_ID=77
+source /opt/ros/jazzy/setup.bash
+ros2 topic echo /odom --once
+ros2 topic echo /scan --once | head -20
+ros2 topic echo /map --field info --once</code></pre>
+<p>As the robot drives in a circle, its <code>/odom</code> position changes and SLAM gradually expands <code>/map</code>.</p>
+
+<h4>4) Save the map</h4>
+<pre><code>ros2 run nav2_map_server map_saver_cli -f /ros_ws/results/my_map \
+  --ros-args -p use_sim_time:=true</code></pre>
+<p>This creates <code>/ros_ws/results/my_map.pgm</code> and <code>my_map.yaml</code>.</p>
+
+<h4>5) Clean up</h4>
+<p>Stop <code>drive_circle</code> in terminal B with <code>Ctrl+C</code>, then stop the simulator in terminal A with <code>Ctrl+C</code>.</p>
+<div class="callout ok">
+  <strong>Key idea:</strong> your node only sends velocity commands to <code>/cmd_vel</code>; the simulator handles wheels, physics, and sensors. SLAM builds the map from <code>/scan</code> and TF.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex4">
+<h2>8. Exercise 4: run SLAM experiments and read metrics</h2>
+<div class="exercise">
+<h3>Goal: run an experiment in SLAM Lab and interpret ATE/RPE</h3>
+<ol>
+  <li>Open <strong>Panels → SLAM Lab</strong>.</li>
+  <li>Enter <code>30</code> for duration (seconds), then press <strong>Start</strong>.</li>
+  <li>Wait until the state changes from <code>running</code> → <code>finished</code> (about 1–2 minutes including startup).</li>
+  <li>Check the displayed metrics.</li>
+</ol>
+<h4>Interpreting the metrics</h4>
+<table>
+  <tr><th>Metric</th><th>Meaning</th><th>Preferred direction</th></tr>
+  <tr><td><code>matched_poses</code></td><td>Number of time-matched pose pairs in the estimated/reference trajectories</td><td>More pairs give more stable statistics</td></tr>
+  <tr><td><code>ate_rmse_m</code></td><td>Root mean square position error after alignment [m]</td><td>Lower is better (around 0.02m is good)</td></tr>
+  <tr><td><code>rpe_trans_rmse_m</code></td><td>Relative translation error over 1-second intervals [m]</td><td>Lower is better</td></tr>
+  <tr><td><code>rpe_rot_rmse_deg</code></td><td>Relative rotation error over 1-second intervals [deg]</td><td>Lower is better</td></tr>
+  <tr><td><code>align_theta_deg</code>, <code>align_tx/ty</code></td><td>Alignment transform fitting the estimated trajectory to the reference</td><td>For reference</td></tr>
+</table>
+<div class="callout">
+  <strong>Why align?</strong> A SLAM map uses its starting point as the origin, while Gazebo GT may use a different coordinate frame. ATE measures the error remaining after rotating and translating the trajectories for the best overlap.
+</div>
+<h4>Reevaluate from run history</h4>
+<p>In the panel's run history, press the <strong>Reevaluate bag</strong> button next to a run to recalculate metrics from its saved bag. An additional <code>offline ATE</code> appears beside it.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="ex5">
+<h2>9. Exercise 5: compare conditions through bag reevaluation</h2>
+<div class="exercise">
+<h3>Goal: compare the same data with different evaluation parameters</h3>
+<p>You need at least one previous experiment. In Terminal:</p>
+<pre><code>source /opt/ros/jazzy/setup.bash
+source /ros_ws/install/setup.bash
+
+# Check run IDs
+curl -s http://localhost:8080/experiment/api/results | head -c 300
+
+# Reevaluate with the default parameter (delta=1.0)
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d1 \
+  --gt /results/&lt;RUN_ID&gt;/gt.tum --delta 1.0
+
+# Reevaluate over a shorter interval (delta=0.5)
+ros2 run uberos_slam_tools bag_eval \
+  --bag /results/&lt;RUN_ID&gt;/bag --out /results/&lt;RUN_ID&gt;/offline-d05 \
+  --gt /results/&lt;RUN_ID&gt;/gt.tum --delta 0.5</code></pre>
+<p>Compare <code>rpe_trans_rmse_m</code> in <code>offline-d1/metrics.md</code> and <code>offline-d05/metrics.md</code>. Shorter intervals accumulate less drift, so the values differ.</p>
+<div class="callout ok">
+<strong>Key idea:</strong> even with the same data, different evaluation conditions produce different numbers. Always record the conditions when comparing experiments.
+</div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="trouble">
+<h2>10. Common stumbling blocks</h2>
+<table>
+  <tr><th>Symptom</th><th>Cause</th><th>Solution</th></tr>
+  <tr><td><code>my_first_ros: command not found</code></td><td>Environment not sourced after building</td><td>Run <code>source /ros_ws/install/setup.bash</code> and try again</td></tr>
+  <tr><td>Robot does not receive your <code>/cmd_vel</code></td><td>Different ROS domain from the simulator</td><td>Run <code>export ROS_DOMAIN_ID=77</code> in both terminals</td></tr>
+  <tr><td><code>ros2 topic echo</code> shows nothing</td><td>No publisher or mismatched domains</td><td>Check <code>ros2 topic list</code> and the domain in every terminal</td></tr>
+  <tr><td>SLAM Lab Start returns 409</td><td>Already running</td><td>Stop, then try again</td></tr>
+  <tr><td>Start returns 409 "Workspace has not been built"</td><td>No colcon install</td><td><code>cd /ros_ws &amp;&amp; colcon build --symlink-install --packages-select uberos_slam_tools</code></td></tr>
+  <tr><td>Slow experiment / forcibly terminated process</td><td>Resource contention with another simulator</td><td>Stop the Gazebo service, check available memory, and use <code>wsl --shutdown</code> if needed</td></tr>
+  <tr><td>ROS Status nodes show "node query failed"</td><td>rosapi service not responding</td><td>Refreshes automatically shortly. If persistent, run <code>docker compose restart ros</code></td></tr>
+  <tr><td>Terminal seems stuck</td><td>Long-running command</td><td>Press <code>Ctrl+C</code>; use the <code>+</code> button for a new terminal</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="glossary">
+<h2>11. Glossary</h2>
+<table>
+  <tr><th>Term</th><th>Explanation</th></tr>
+  <tr><td>ament_python</td><td>Build type for ROS 2 packages written in Python</td></tr>
+  <tr><td>colcon</td><td>Workspace build tool (<code>colcon build</code>)</td></tr>
+  <tr><td>DDS</td><td>ROS 2 communication middleware (discovery and transport)</td></tr>
+  <tr><td>Discovery Server</td><td>Discovers nodes through a central server instead of multicast (UbeROS default)</td></tr>
+  <tr><td>ROS_DOMAIN_ID</td><td>A number separating graphs on the same PC. UbeROS stack: 42; experiments: 77</td></tr>
+  <tr><td>QoS</td><td>Message delivery quality policies (queue size, reliability, etc.)</td></tr>
+  <tr><td>TF / TF static</td><td>Coordinate transform streams</td></tr>
+  <tr><td>headless</td><td>Running only the server, without a display</td></tr>
+  <tr><td>MCAP</td><td>A recording file format used by rosbag2</td></tr>
+  <tr><td>Umeyama alignment</td><td>Fits two trajectories using rotation and translation (without scaling)</td></tr>
+  <tr><td>ATE</td><td>Absolute Trajectory Error — absolute position error over the full path</td></tr>
+  <tr><td>RPE</td><td>Relative Pose Error — relative error over fixed intervals</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section id="next">
+<h2>12. Next challenges</h2>
+<ol>
+  <li><strong>Obstacle avoidance node:</strong> modify <code>drive_circle</code> to read the minimum forward distance from <code>/scan</code> and turn when an obstacle is close (hints: <code>msg.ranges</code>, <code>angle_min</code>, <code>angle_increment</code>).</li>
+  <li><strong>Parameter experiments:</strong> change <code>linear.x</code> and <code>angular.z</code>, then compare how ATE changes in SLAM Lab.</li>
+  <li><strong>Compare evaluation conditions:</strong> reevaluate the same bag with <code>--delta</code> 0.5 / 1.0 / 2.0 and tabulate the results.</li>
+  <li><strong>Map quality:</strong> how does the map change at higher driving speeds? Compare the saved <code>map.pgm</code> files.</li>
+  <li><strong>The actual remrob lab:</strong> if you need physical robots or SLAM datasets, see the <code>C:\embedded\remrob-slam-lab</code> project.</li>
+</ol>
+</section>
+
+</main>
+
+<footer>
+  UbeROS Hands-on Beginner's Guide · Created 2026-12-08 · Example code verified to build and run in the UberROS ROS container (ROS 2 Jazzy)
+</footer>
+
+</body>
+</html>
