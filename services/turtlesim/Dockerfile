@@ -40,11 +40,16 @@ RUN apt-get update \
 
 ARG TTYD_VERSION=1.7.7
 ARG TARGETARCH
+# BuildKit named contexts are supplied by Compose and are not FROM aliases.
+# hadolint ignore=DL3022
 COPY --from=terminal /install.sh /tmp/install-terminal.sh
 RUN bash /tmp/install-terminal.sh "${TARGETARCH}" "${TTYD_VERSION}" \
     && rm /tmp/install-terminal.sh
+# hadolint ignore=DL3022
 COPY --from=terminal /tmux.conf /root/.tmux.conf
+# hadolint ignore=DL3022
 COPY --from=terminal /uberos-term.sh /usr/local/bin/uberos-term
+# hadolint ignore=DL3022
 COPY --from=terminal /terminal-rc.bash /usr/local/share/uberos/terminal-rc.bash
 RUN chmod +x /usr/local/bin/uberos-term
 ENV UBEROS_TERMINAL_ENV=turtlesim
