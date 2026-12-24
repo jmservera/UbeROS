@@ -38,6 +38,9 @@ compose.release.yaml
 .playwright-mcp/
 test-results/.last-run.json
 
+# Python caches (experiment API, ported SLAM tooling)
+__pycache__/
+*.pyc
 # Python
 # Byte-compiled / optimized / DLL files
 __pycache__/
