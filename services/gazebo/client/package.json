@@ -17,6 +17,11 @@
     "three": "^0.141.0",
     "protobufjs": "^7.6.6"
   },
+  "overrides": {
+    "gzweb": {
+      "protobufjs": "$protobufjs"
+    }
+  },
   "devDependencies": {
     "vite": "^8.1"
   }
